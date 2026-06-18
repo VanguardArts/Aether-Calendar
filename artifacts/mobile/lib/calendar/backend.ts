@@ -22,6 +22,10 @@ export interface CalendarBackend {
 const EVENTS_KEY = "aether.events.v1";
 const CALENDARS_KEY = "aether.calendars.v1";
 const SEEDED_KEY = "aether.seeded.v1";
+// expo-calendar / CalendarContract has no per-event color field, so the user's
+// chosen event color is kept in a local overlay map (eventId -> hex) so it
+// survives reloads.
+const EVENT_COLORS_KEY = "aether.eventColors.v1";
 
 function uid(): string {
   return Date.now().toString() + Math.random().toString(36).slice(2, 9);
@@ -218,6 +222,32 @@ function frequencyToRecurrence(freq: unknown): RecurrenceRule {
 class NativeBackend implements CalendarBackend {
   isNative = true;
   private calColor: Record<string, string> = {};
+  private eventColors: Record<string, string> = {};
+  private colorsLoaded = false;
+
+  private async loadColors(): Promise<void> {
+    if (this.colorsLoaded) return;
+    try {
+      const raw = await AsyncStorage.getItem(EVENT_COLORS_KEY);
+      this.eventColors = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    } catch {
+      this.eventColors = {};
+    }
+    this.colorsLoaded = true;
+  }
+
+  private async setEventColor(id: string, color: string): Promise<void> {
+    await this.loadColors();
+    this.eventColors[id] = color;
+    try {
+      await AsyncStorage.setItem(
+        EVENT_COLORS_KEY,
+        JSON.stringify(this.eventColors),
+      );
+    } catch {
+      // best-effort
+    }
+  }
 
   async requestPermissions(): Promise<boolean> {
     const Calendar = await import("expo-calendar");
@@ -251,6 +281,7 @@ class NativeBackend implements CalendarBackend {
     });
     const ids = cals.map((c) => c.id);
     if (ids.length === 0) return [];
+    await this.loadColors();
     const events = await Calendar.getEventsAsync(ids, start, end);
     return events.map((e) => ({
       id: e.id,
@@ -261,7 +292,8 @@ class NativeBackend implements CalendarBackend {
       startDate: new Date(e.startDate).toISOString(),
       endDate: new Date(e.endDate).toISOString(),
       allDay: !!e.allDay,
-      color: this.calColor[e.calendarId] ?? "#8B7CF6",
+      color:
+        this.eventColors[e.id] ?? this.calColor[e.calendarId] ?? "#8B7CF6",
       recurrence: frequencyToRecurrence(
         (e.recurrenceRule as { frequency?: unknown } | undefined)?.frequency,
       ),
@@ -306,7 +338,7 @@ class NativeBackend implements CalendarBackend {
     const Calendar = await import("expo-calendar");
     const calId = await this.resolveCalendarId(Calendar, input.calendarId);
     const rule = recurrenceToFrequency(Calendar, input.recurrence);
-    return Calendar.createEventAsync(calId, {
+    const id = await Calendar.createEventAsync(calId, {
       title: input.title,
       startDate: input.startDate,
       endDate: input.endDate,
@@ -315,6 +347,8 @@ class NativeBackend implements CalendarBackend {
       location: input.location,
       ...(rule ? { recurrenceRule: rule } : {}),
     });
+    await this.setEventColor(id, input.color);
+    return id;
   }
 
   async updateEvent(id: string, input: EventInput): Promise<void> {
@@ -329,11 +363,24 @@ class NativeBackend implements CalendarBackend {
       location: input.location,
       ...(rule ? { recurrenceRule: rule } : {}),
     });
+    await this.setEventColor(id, input.color);
   }
 
   async deleteEvent(id: string): Promise<void> {
     const Calendar = await import("expo-calendar");
     await Calendar.deleteEventAsync(id);
+    await this.loadColors();
+    if (this.eventColors[id]) {
+      delete this.eventColors[id];
+      try {
+        await AsyncStorage.setItem(
+          EVENT_COLORS_KEY,
+          JSON.stringify(this.eventColors),
+        );
+      } catch {
+        // best-effort
+      }
+    }
   }
 }
 

@@ -144,7 +144,10 @@ export function MonthWidgetView({ events, monthOffset }: Props) {
             return (
               <FlexWidget
                 key={`d-${wi}-${di}`}
-                clickAction="OPEN_APP"
+                clickAction="OPEN_URI"
+                clickActionData={{
+                  uri: `mobile:///?date=${format(day, "yyyy-MM-dd")}`,
+                }}
                 style={{
                   flex: 1,
                   height: "match_parent",
