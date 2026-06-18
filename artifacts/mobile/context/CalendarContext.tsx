@@ -13,6 +13,7 @@ import type {
   AetherEvent,
   EventInput,
 } from "@/lib/calendar/types";
+import { syncWidgets } from "@/lib/widgets/widgetBridge";
 import { addMonths, endOfMonth, startOfMonth } from "@/lib/dateUtils";
 
 export type PermissionState = "undetermined" | "granted" | "denied";
@@ -56,6 +57,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
       const evts = await backend.getEvents(start, end);
       setCalendars(cals);
       setEvents(evts);
+      void syncWidgets(evts);
     } catch (err) {
       console.warn("Failed to load calendar data", err);
     } finally {
