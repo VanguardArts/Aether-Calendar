@@ -17,9 +17,13 @@ cannot be.
   inside `Platform.OS === "android"`), because the web/Expo Go bundle must not
   load native widget code. The library itself is import-safe (falls back to a
   `noopModule` off-Android), but keep registration/`requestWidgetUpdate` gated.
-- The app↔widget data channel is AsyncStorage: the app writes a compact event
-  snapshot + widget UI state; the headless task and `requestWidgetUpdate` read
-  it. Widgets do NOT read CalendarContract directly.
+- Widgets read calendar events DIRECTLY from CalendarContract (via the same
+  `createBackend().getEvents()` the app uses) inside the render flow — there is
+  NO separate event cache. Only widget UI/presentation state (month/agenda
+  offset + mode) is persisted in AsyncStorage. The app just calls
+  `requestWidgetUpdate` after CRUD to nudge a redraw.
+  **Why:** code review rejected an AsyncStorage event snapshot as a second
+  source of truth; widget + app must share one underlying data source.
 - Custom entry `index.js` boots `expo-router/entry` then registers the headless
   task on Android; `package.json` "main" must point at it, not
   `expo-router/entry`.
@@ -27,3 +31,8 @@ cannot be.
   be `#${string}` (HexColor) — cast via the `hex()` helper.
 - OPEN_APP / OPEN_URI taps are handled natively (not emitted to the task
   handler); only custom clickActions (prev/next/mode) reach the handler.
+- Month widget day cells use OPEN_URI `mobile:///?date=YYYY-MM-DD`; the calendar
+  index screen reads `date` via `useLocalSearchParams` and focuses that day.
+- expo-calendar / CalendarContract has NO per-event color field. User-chosen
+  event color is kept in a local AsyncStorage overlay (eventId -> hex) in
+  NativeBackend, merged in getEvents, so the choice survives reload.

@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -39,6 +39,19 @@ export default function CalendarScreen() {
   const [view, setView] = useState<CalendarView>(defaultView);
   const [cursor, setCursor] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<Date>(startOfDay(new Date()));
+
+  // Deep link from the month home-screen widget: mobile:///?date=YYYY-MM-DD
+  const params = useLocalSearchParams<{ date?: string }>();
+  useEffect(() => {
+    if (!params.date) return;
+    const [y, m, d] = params.date.split("-").map(Number);
+    if (!y || !m || !d) return;
+    const target = new Date(y, m - 1, d);
+    if (Number.isNaN(target.getTime())) return;
+    setCursor(target);
+    setSelectedDay(startOfDay(target));
+    setView("day");
+  }, [params.date]);
 
   useFocusEffect(
     useCallback(() => {

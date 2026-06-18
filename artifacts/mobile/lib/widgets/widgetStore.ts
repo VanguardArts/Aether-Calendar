@@ -1,39 +1,17 @@
 /**
- * AsyncStorage-backed bridge between the app and the home-screen widgets.
- *
- * Safe to import on every platform: it only touches AsyncStorage and never
- * pulls in native widget code. The Android headless task and the app both read
- * and write through these helpers.
+ * Persists the home-screen widgets' presentation state (which month / agenda
+ * range is currently shown). Event data is NOT stored here — widgets read the
+ * calendar directly. Safe to import on every platform: only touches
+ * AsyncStorage, never native widget code.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
   DEFAULT_WIDGET_STATE,
-  WIDGET_EVENTS_KEY,
   WIDGET_STATE_KEY,
-  type WidgetEvent,
   type WidgetState,
 } from "./widgetTypes";
-
-export async function readWidgetEvents(): Promise<WidgetEvent[]> {
-  try {
-    const raw = await AsyncStorage.getItem(WIDGET_EVENTS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as WidgetEvent[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export async function writeWidgetEvents(events: WidgetEvent[]): Promise<void> {
-  try {
-    await AsyncStorage.setItem(WIDGET_EVENTS_KEY, JSON.stringify(events));
-  } catch {
-    // best-effort; widgets simply show stale/empty data on failure
-  }
-}
 
 export async function readWidgetState(): Promise<WidgetState> {
   try {
