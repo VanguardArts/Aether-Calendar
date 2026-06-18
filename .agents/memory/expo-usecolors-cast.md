@@ -1,16 +1,12 @@
 ---
-name: Expo useColors scaffold cast
-description: Why the default hooks/useColors.ts fails typecheck after you add a dark palette.
+name: expo-calendar update gotchas
+description: Non-obvious expo-calendar behaviors that have bitten this project.
 ---
 
-The Expo scaffold ships `hooks/useColors.ts` with a defensive cast:
-`(colors as Record<string, typeof colors.light>).dark`. The `constants/colors`
-default export also contains a non-palette `radius: number` field.
-
-**Why:** Once you add a real `dark` palette, that `Record<string, palette>`
-cast includes `radius` under the index signature, and `number` is not
-assignable to the palette shape — `tsc` errors with TS2352.
-
-**How to apply:** When you populate both `dark` and `light` palettes, simplify
-the hook to `const palette = scheme === "dark" ? colors.dark : colors.light;`
-instead of casting. Keep `radius` returned separately.
+- `updateEventAsync` treats OMITTED fields as "unchanged", not "clear". To turn
+  a recurring event back into a one-off you must explicitly pass
+  `recurrenceRule: null` — leaving it out keeps the old rule.
+  **Why:** a recurring->once edit silently did nothing until we sent null.
+- expo-calendar / CalendarContract exposes no per-event color (only calendar
+  color). Persist a user's chosen event color yourself if it must survive
+  reload.
