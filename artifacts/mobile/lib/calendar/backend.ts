@@ -356,12 +356,15 @@ class NativeBackend implements CalendarBackend {
     const rule = recurrenceToFrequency(Calendar, input.recurrence);
     await Calendar.updateEventAsync(id, {
       title: input.title,
+      calendarId: input.calendarId,
       startDate: input.startDate,
       endDate: input.endDate,
       allDay: input.allDay,
       notes: input.notes,
       location: input.location,
-      ...(rule ? { recurrenceRule: rule } : {}),
+      // Always send recurrenceRule (null clears it) so a recurring event can be
+      // changed back to "Once"; omitting it leaves the old rule in place.
+      recurrenceRule: rule ? rule : null,
     });
     await this.setEventColor(id, input.color);
   }
