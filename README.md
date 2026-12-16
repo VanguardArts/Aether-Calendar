@@ -24,6 +24,11 @@ pnpm run build
 
 Required env: `DATABASE_URL` (Postgres).
 
+## License
+
+Free and open source under the [MIT License](LICENSE).
+Copyright (c) 2026 Vanguard Arts SRL.
+
 ## Vanguard Arts
 
 Aether Calendar is made by **Vanguard Arts SRL**.
