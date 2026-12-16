@@ -26,5 +26,7 @@ Required env: `DATABASE_URL` (Postgres).
 
 ## Vanguard Arts
 
+Aether Calendar is made by **Vanguard Arts SRL**.
+
 - **Website:** https://vanguardarts.vip/
-- **Support:** [https://vanguardarts.vip/contact](https://vanguardarts.vip/contact)
+- **Contact and support:** https://vanguardarts.vip/contact
