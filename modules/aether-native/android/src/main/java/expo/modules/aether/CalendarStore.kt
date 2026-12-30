@@ -186,6 +186,18 @@ class CalendarStore(context: Context) {
     check(resolver.update(event(id), values, null, null) == 1) { "Event not found" }
   }
 
+  /** Changed and removed occurrences of a series, by their original time. */
+  fun exceptions(seriesId: Long): List<Map<String, Any?>> = query(
+    Events.CONTENT_URI, arrayOf(Events._ID, Events.ORIGINAL_INSTANCE_TIME),
+    "${Events.ORIGINAL_ID} = ? AND ${Events.DELETED} = 0", arrayOf(seriesId.toString()), null,
+  ) { c -> mapOf("id" to c.getString(0), "time" to c.getLong(1).toDouble()) }
+
+  /** Keep an exception attached after its whole series moved. */
+  fun moveException(id: Long, time: Long) {
+    val values = ContentValues().apply { put(Events.ORIGINAL_INSTANCE_TIME, time) }
+    check(resolver.update(event(id), values, null, null) == 1) { "Event not found" }
+  }
+
   /** For phones without any account: a calendar that stays on the device. */
   fun createLocalCalendar(title: String, color: Int): Long {
     val account = "Aether"

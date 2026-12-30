@@ -105,6 +105,20 @@ class CalendarStoreTest {
     assertTrue(all().isEmpty())
   }
 
+  @Test fun exceptionsFollowASeriesThatMoves() {
+    val rule = "FREQ=DAILY;COUNT=5"
+    val id = store.insert(calendar, input(rrule = rule))
+    val times = begins()
+    store.cancelInstance(id, times[1])
+    store.saveException(id, times[2], input(title = "Moved", start = times[2] + 7_200_000, end = times[2] + 9_000_000))
+    val hour = 3_600_000L
+    val rows = store.exceptions(id)
+    assertEquals(setOf(times[1].toDouble(), times[2].toDouble()), rows.map { it["time"] }.toSet())
+    store.update(id, input(start = times[0] + hour, end = times[0] + hour + 1_800_000, rrule = rule))
+    rows.forEach { store.moveException((it["id"] as String).toLong(), (it["time"] as Double).toLong() + hour) }
+    assertEquals(listOf(times[0] + hour, times[2] + 2 * hour, times[3] + hour, times[4] + hour), begins())
+  }
+
   @Test fun storesAllDayEventsOnTheRightDays() {
     val start = at("2027-01-15 00:00", "UTC")
     val end = at("2027-01-18 00:00", "UTC")

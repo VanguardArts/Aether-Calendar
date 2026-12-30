@@ -76,6 +76,8 @@ class AetherModule : Module() {
     }
     AsyncFunction("cancelInstance") { id: String, instance: Double -> store.cancelInstance(id.toLong(), instance.toLong()) }
     AsyncFunction("cancelRow") { id: String -> store.cancelRow(id.toLong()) }
+    AsyncFunction("getExceptions") { id: String -> store.exceptions(id.toLong()) }
+    AsyncFunction("moveException") { id: String, time: Double -> store.moveException(id.toLong(), time.toLong()) }
     AsyncFunction("createLocalCalendar") { title: String, color: String ->
       store.createLocalCalendar(title, Color.parseColor(color)).toString()
     }

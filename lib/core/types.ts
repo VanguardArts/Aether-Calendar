@@ -42,6 +42,8 @@ export interface AetherEvent {
   reminders: number[];
   attendees: Attendee[];
   readOnly: boolean;
+  /** Device calendars keep a changed occurrence in a row of its own. */
+  rowId?: string;
 }
 
 /** Which part of a repeating series a change applies to. */
@@ -52,6 +54,8 @@ export interface EventRef {
   calendarId: string;
   instance: number;
   recurring: boolean;
+  startDate?: string;
+  rowId?: string;
 }
 
 /**
