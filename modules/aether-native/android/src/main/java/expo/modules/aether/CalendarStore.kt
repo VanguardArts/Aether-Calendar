@@ -12,6 +12,7 @@ import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import android.provider.CalendarContract.Reminders
+import java.util.UUID
 
 data class Guest(val email: String, val name: String?)
 
@@ -136,7 +137,15 @@ class CalendarStore(context: Context) {
   }
 
   fun delete(id: Long) {
-    check(resolver.delete(event(id), null, null) == 1) { "Event not found" }
+    val account = localAccount(id)
+    if (account == null) {
+      check(resolver.delete(event(id), null, null) == 1) { "Event not found" }
+      return
+    }
+    // Nothing syncs a local calendar, so a normal delete would leave rows
+    // marked as deleted behind for good.
+    exceptions(id).forEach { resolver.delete(asOwner(event((it["id"] as String).toLong()), account), null, null) }
+    check(resolver.delete(asOwner(event(id), account), null, null) == 1) { "Event not found" }
   }
 
   /** End a series earlier, leaving everything else as it is. */
@@ -155,8 +164,33 @@ class CalendarStore(context: Context) {
     check(resolver.update(event(id), values, null, null) == 1) { "Event not found" }
   }
 
+  /**
+   * The provider matches exceptions to their series by sync id. Events in a
+   * local calendar have none, and without one the rest of the series vanishes
+   * as soon as one occurrence changes. Online accounts set it when they sync.
+   */
+  private fun prepareForExceptions(seriesId: Long) {
+    val account = localAccount(seriesId) ?: return
+    val syncId = query(event(seriesId), arrayOf(Events._SYNC_ID), null, null, null) { it.getString(0) }.firstOrNull()
+    if (syncId != null) return
+    val values = ContentValues().apply { put(Events._SYNC_ID, "aether-" + UUID.randomUUID()) }
+    check(resolver.update(asOwner(event(seriesId), account), values, null, null) == 1) { "Event not found" }
+  }
+
+  /** The account name, if this event is in a calendar that only this phone has. */
+  private fun localAccount(id: Long): String? =
+    query(event(id), arrayOf(Events.ACCOUNT_TYPE, Events.ACCOUNT_NAME), null, null, null) { it.getString(0) to it.getString(1) }
+      .firstOrNull()?.takeIf { it.first == CalendarContract.ACCOUNT_TYPE_LOCAL }?.second
+
+  private fun asOwner(uri: Uri, account: String) = uri.buildUpon()
+    .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+    .appendQueryParameter(Calendars.ACCOUNT_NAME, account)
+    .appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
+    .build()
+
   /** Change one occurrence. Returns the id of the row that holds it. */
   fun saveException(seriesId: Long, instance: Long, e: EventInput): Long {
+    prepareForExceptions(seriesId)
     val values = ContentValues().apply {
       put(Events.ORIGINAL_INSTANCE_TIME, instance)
       put(Events.TITLE, e.title)
@@ -173,6 +207,7 @@ class CalendarStore(context: Context) {
   }
 
   fun cancelInstance(seriesId: Long, instance: Long) {
+    prepareForExceptions(seriesId)
     val values = ContentValues().apply {
       put(Events.ORIGINAL_INSTANCE_TIME, instance)
       put(Events.STATUS, Events.STATUS_CANCELED)
@@ -192,7 +227,7 @@ class CalendarStore(context: Context) {
     "${Events.ORIGINAL_ID} = ? AND ${Events.DELETED} = 0", arrayOf(seriesId.toString()), null,
   ) { c -> mapOf("id" to c.getString(0), "time" to c.getLong(1).toDouble()) }
 
-  /** Keep an exception attached after its whole series moved. */
+  /** Keep an exception attached to a series that is about to move. Call before `update`, which redraws the series. */
   fun moveException(id: Long, time: Long) {
     val values = ContentValues().apply { put(Events.ORIGINAL_INSTANCE_TIME, time) }
     check(resolver.update(event(id), values, null, null) == 1) { "Event not found" }
@@ -201,11 +236,7 @@ class CalendarStore(context: Context) {
   /** For phones without any account: a calendar that stays on the device. */
   fun createLocalCalendar(title: String, color: Int): Long {
     val account = "Aether"
-    val uri = Calendars.CONTENT_URI.buildUpon()
-      .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
-      .appendQueryParameter(Calendars.ACCOUNT_NAME, account)
-      .appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
-      .build()
+    val uri = asOwner(Calendars.CONTENT_URI, account)
     val values = ContentValues().apply {
       put(Calendars.ACCOUNT_NAME, account)
       put(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)

@@ -180,7 +180,7 @@ export class DeviceCalendars {
       await this.removeAll(ref.id);
       return id;
     }
-    await n.updateEvent(ref.id, lean(input));
+    // Exceptions first: Android redraws the series when it is updated.
     if (ref.recurring && (plan.start !== master.start || draft.timeZone !== tz)) {
       const keep = !!plan.rrule;
       for (const x of await n.getExceptions(ref.id)) {
@@ -188,6 +188,7 @@ export class DeviceCalendars {
         else await n.moveException(x.id, this.toNative(plan.shift(this.wall(x.time, series.allDay, tz)), draft.allDay ? null : draft.timeZone));
       }
     }
+    await n.updateEvent(ref.id, lean(input));
     return ref.id;
   }
 

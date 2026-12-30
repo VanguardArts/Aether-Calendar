@@ -44,6 +44,7 @@ export default function TasksScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <SectionList
+        initialNumToRender={24}
         sections={sections}
         keyExtractor={(x) => x.id}
         stickySectionHeadersEnabled={false}

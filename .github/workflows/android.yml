@@ -2,7 +2,7 @@ name: Android
 # Slower than CI, so it runs only when the app itself changes.
 on:
   push:
-    branches: [main, "build/**"]
+    branches: [main]
     paths-ignore: ["**.md", "docs/**", "targets/**"]
   workflow_dispatch:
 

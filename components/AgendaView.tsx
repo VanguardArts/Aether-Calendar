@@ -25,6 +25,7 @@ export function AgendaView({ from, days, events, loaded, onPressEvent, onMore }:
   );
   return (
     <SectionList
+      initialNumToRender={24}
       sections={sections}
       keyExtractor={(e) => e.key}
       contentContainerStyle={{ paddingHorizontal: 6, paddingBottom: 130 }}

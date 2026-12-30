@@ -170,7 +170,7 @@ export function TimeGrid({ days, events, timeFormat, onPressEvent, onCreateAt, o
                         }]}
                       >
                         <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(e.color, active ? "66" : "33") }]} />
-                        <Text numberOfLines={Math.max(1, Math.floor((height - 18) / 14))} ellipsizeMode={days.length > 1 ? "clip" : "tail"} style={[styles.eventTitle, { color: colors.foreground, fontSize: days.length > 1 ? 10 : 12 }]}>{e.title || t("noTitle")}</Text>
+                        <Text numberOfLines={w < 60 ? 1 : Math.max(1, Math.floor((height - 18) / 14))} ellipsizeMode={days.length > 1 ? "clip" : "tail"} style={[styles.eventTitle, { color: colors.foreground, fontSize: days.length > 1 ? 10 : 12 }]}>{e.title || t("noTitle")}</Text>
                         {height > 34 && (days.length === 1 || active) ? (
                           <Text numberOfLines={1} style={[styles.eventTime, { color: colors.mutedForeground }]}>
                             {active ? formatTime(new Date(startMs(e) + drag.minutes * 60000), timeFormat) : time(e)}

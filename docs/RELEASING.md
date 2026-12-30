@@ -7,11 +7,11 @@ committed or uploaded to GitHub.
    `ios.buildNumber`) and in `package.json`, and add it to `CHANGELOG.md`.
 2. Run `pnpm check` and `scripts/emulator-test.sh`, and try the app on a real
    phone with a calendar you can afford to lose.
-3. Build the unsigned app:
+3. Build the app. Expo signs it with a public debug key, which step 4 replaces:
 
    ```bash
    pnpm exec expo prebuild --platform android --clean
-   cd android && ./gradlew :app:assembleRelease :app:bundleRelease
+   cd android && ./gradlew :app:assembleRelease
    ```
 
 4. Sign it:
@@ -19,6 +19,9 @@ committed or uploaded to GitHub.
    ```bash
    scripts/sign-android.sh
    ```
+
+   It reads the keystore from `~/Vanguard-Signing-Keys/aether-calendar/` and asks
+   for its password.
 
 5. Merge to `main`, tag it `vX.Y.Z`, and attach the signed `.apk` and its
    `.sha256` file to the release.
@@ -33,6 +36,8 @@ archive. The app and its widget share the app group
 
 ## Before the first store release
 
+- Google Play takes an app bundle (`./gradlew :app:bundleRelease`) signed with an
+  upload key, rather than the `.apk`.
 - Google Play asks why the app uses `USE_EXACT_ALARM`: it is a calendar app and
   uses it for event reminders.
 - The store texts are in [STORE-LISTING.md](STORE-LISTING.md). The stores also

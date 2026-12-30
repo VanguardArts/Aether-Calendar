@@ -151,7 +151,7 @@ export function Chip({
       ]}
     >
       {dotColor ? (
-        <View style={[styles.chipDot, { backgroundColor: dotColor }]} />
+        <View style={[styles.chipDot, { backgroundColor: dotColor }, selected && { borderWidth: 1.5, borderColor: colors.primaryForeground }]} />
       ) : null}
       <Text
         style={{
