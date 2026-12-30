@@ -8,29 +8,31 @@ import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
+import { useT } from "@/lib/i18n";
 
 // IMPORTANT: iOS 26 uses NativeTabs for native tabs with liquid glass support.
 // NativeTabs intentionally does NOT use custom design tokens — liquid glass
 // is a system-level appearance provided by iOS and cannot be overridden.
 // Custom brand colors are applied only on the ClassicTabLayout path (older iOS / Android / web).
 function NativeTabLayout() {
+  const t = useT();
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
         <Icon sf={{ default: "calendar", selected: "calendar" }} />
-        <Label>Calendar</Label>
+        <Label>{t("calendar")}</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="tasks">
+        <Icon sf="checkmark.circle" />
+        <Label>{t("tasks")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="search">
         <Icon sf="magnifyingglass" />
-        <Label>Search</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="widgets">
-        <Icon sf="square.grid.2x2" />
-        <Label>Widgets</Label>
+        <Label>{t("search")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <Icon sf="gearshape" />
-        <Label>Settings</Label>
+        <Label>{t("settings")}</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -39,6 +41,7 @@ function NativeTabLayout() {
 type FeatherName = React.ComponentProps<typeof Feather>["name"];
 
 function ClassicTabLayout() {
+  const t = useT();
   const colors = useColors();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -51,10 +54,10 @@ function ClassicTabLayout() {
     feather: FeatherName;
     sf: string;
   }[] = [
-    { name: "index", title: "Calendar", feather: "calendar", sf: "calendar" },
-    { name: "search", title: "Search", feather: "search", sf: "magnifyingglass" },
-    { name: "widgets", title: "Widgets", feather: "grid", sf: "square.grid.2x2" },
-    { name: "settings", title: "Settings", feather: "settings", sf: "gearshape" },
+    { name: "index", title: t("calendar"), feather: "calendar", sf: "calendar" },
+    { name: "tasks", title: t("tasks"), feather: "check-circle", sf: "checkmark.circle" },
+    { name: "search", title: t("search"), feather: "search", sf: "magnifyingglass" },
+    { name: "settings", title: t("settings"), feather: "settings", sf: "gearshape" },
   ];
 
   return (
@@ -70,7 +73,7 @@ function ClassicTabLayout() {
           borderTopWidth: isWeb ? 1 : 0,
           borderTopColor: colors.border,
           elevation: 0,
-          ...(isWeb ? { height: 84 } : {}),
+          ...(isWeb ? { height: 62 } : {}),
         },
         tabBarBackground: () =>
           isIOS ? (
@@ -89,17 +92,17 @@ function ClassicTabLayout() {
           ),
       }}
     >
-      {tabs.map((t) => (
+      {tabs.map((tab) => (
         <Tabs.Screen
-          key={t.name}
-          name={t.name}
+          key={tab.name}
+          name={tab.name}
           options={{
-            title: t.title,
+            title: tab.title,
             tabBarIcon: ({ color }) =>
               isIOS ? (
-                <SymbolView name={t.sf as never} tintColor={color} size={24} />
+                <SymbolView name={tab.sf as never} tintColor={color} size={24} />
               ) : (
-                <Feather name={t.feather} size={22} color={color} />
+                <Feather name={tab.feather} size={22} color={color} />
               ),
           }}
         />

@@ -1,15 +1,8 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useMemo, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import React, { useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { Sheet } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import {
   addMonths,
@@ -23,6 +16,7 @@ import {
   type TimeFormat,
   type WeekStart,
 } from "@/lib/dateUtils";
+import { useT } from "@/lib/i18n";
 
 const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 
@@ -46,8 +40,15 @@ export function DateTimePickerSheet({
   onClose: () => void;
 }) {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
+  const t = useT();
   const [viewMonth, setViewMonth] = useState(value);
+
+  // Open on the chosen date, not wherever it was left last time.
+  const month = format(value, "yyyy-MM");
+  useEffect(() => {
+    if (visible) setViewMonth(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, month]);
 
   const weeks = useMemo(
     () => monthMatrix(viewMonth, weekStartsOn),
@@ -82,6 +83,7 @@ export function DateTimePickerSheet({
     onChange(setHours(value, next24));
   };
 
+  const minutes = MINUTES.includes(value.getMinutes()) ? MINUTES : [...MINUTES, value.getMinutes()].sort((a, b) => a - b);
   const pickMinute = (m: number) => onChange(setMinutes(value, m));
 
   const setMeridiem = (pm: boolean) => {
@@ -90,41 +92,13 @@ export function DateTimePickerSheet({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
-        onPress={onClose}
-      />
-      <View
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: colors.card,
-            paddingBottom: insets.bottom + 16,
-          },
-        ]}
-      >
-        <View style={styles.handleWrap}>
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-        </View>
-
-        <View style={styles.sheetHeader}>
-          <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
-            {title}
-          </Text>
-          <Pressable onPress={onClose} hitSlop={8}>
-            <Text style={[styles.done, { color: colors.primary }]}>Done</Text>
-          </Pressable>
-        </View>
-
+    <Sheet visible={visible} title={title} onClose={onClose}>
+      <View>
         <View style={styles.monthNav}>
           <Pressable
             hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={t("previous")}
             onPress={() => setViewMonth(addMonths(viewMonth, -1))}
           >
             <Feather name="chevron-left" size={22} color={colors.foreground} />
@@ -134,6 +108,8 @@ export function DateTimePickerSheet({
           </Text>
           <Pressable
             hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={t("next")}
             onPress={() => setViewMonth(addMonths(viewMonth, 1))}
           >
             <Feather name="chevron-right" size={22} color={colors.foreground} />
@@ -161,6 +137,9 @@ export function DateTimePickerSheet({
                   key={day.toISOString()}
                   style={styles.cell}
                   onPress={() => pickDay(day)}
+                  accessibilityRole="button"
+                  accessibilityLabel={format(day, "EEEE d MMMM yyyy")}
+                  accessibilityState={{ selected }}
                 >
                   <View
                     style={[
@@ -192,9 +171,7 @@ export function DateTimePickerSheet({
         {showTime ? (
           <View style={styles.timeSection}>
             <View style={styles.timeBlock}>
-              <Text style={[styles.timeLabel, { color: colors.mutedForeground }]}>
-                Hour
-              </Text>
+              <Text style={[styles.timeLabel, { color: colors.mutedForeground }]}>{t("hour")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {displayHours.map((h) => {
                   const active = h === selectedHourDisplay;
@@ -202,6 +179,8 @@ export function DateTimePickerSheet({
                     <Pressable
                       key={h}
                       onPress={() => pickHour(h)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                       style={[
                         styles.timePill,
                         {
@@ -229,16 +208,16 @@ export function DateTimePickerSheet({
             </View>
 
             <View style={styles.timeBlock}>
-              <Text style={[styles.timeLabel, { color: colors.mutedForeground }]}>
-                Minute
-              </Text>
+              <Text style={[styles.timeLabel, { color: colors.mutedForeground }]}>{t("minute")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {MINUTES.map((m) => {
+                {minutes.map((m) => {
                   const active = m === value.getMinutes();
                   return (
                     <Pressable
                       key={m}
                       onPress={() => pickMinute(m)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                       style={[
                         styles.timePill,
                         {
@@ -276,6 +255,8 @@ export function DateTimePickerSheet({
                     <Pressable
                       key={opt.label}
                       onPress={() => setMeridiem(opt.pm)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                       style={[
                         styles.meridiem,
                         {
@@ -304,28 +285,11 @@ export function DateTimePickerSheet({
           </View>
         ) : null}
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1 },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  handleWrap: { alignItems: "center", paddingVertical: 8 },
-  handle: { width: 40, height: 4, borderRadius: 2 },
-  sheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 18 },
-  done: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
   monthNav: {
     flexDirection: "row",
     alignItems: "center",

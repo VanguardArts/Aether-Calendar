@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import { t } from "@/lib/i18n";
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -69,16 +70,13 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
       ) : null}
 
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.foreground }]}>
-          Something went wrong
-        </Text>
+        <Text style={[styles.title, { color: colors.foreground }]}>{t("crashed")}</Text>
 
-        <Text style={[styles.message, { color: colors.mutedForeground }]}>
-          Please reload the app to continue.
-        </Text>
+        <Text style={[styles.message, { color: colors.mutedForeground }]}>{t("crashedSub")}</Text>
 
         <Pressable
           onPress={handleRestart}
+          accessibilityRole="button"
           style={({ pressed }) => [
             styles.button,
             {
@@ -93,9 +91,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
               styles.buttonText,
               { color: colors.primaryForeground },
             ]}
-          >
-            Try Again
-          </Text>
+          >{t("restart")}</Text>
         </Pressable>
       </View>
 

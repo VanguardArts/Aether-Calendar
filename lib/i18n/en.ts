@@ -204,5 +204,15 @@ export const en = {
   crashed: "Something went wrong",
   crashedSub: "Your calendars are safe. Restart the app to continue.",
   restart: "Restart",
+  hour: "Hour",
+  minute: "Minute",
+  widgets: "Widgets",
+  widgetsHow: "Touch and hold an empty spot on your home screen, choose Widgets, then Aether Calendar.",
+  past: "Earlier",
+  chooseCalendar: "Choose a calendar",
+  exceptionsKept: "Single events you changed or deleted stay that way.",
+  offline: "Accounts work in the phone apps, not in this browser preview.",
+  discardTitle: "Discard your changes?",
+  discard: "Discard",
 };
 export type Strings = Record<keyof typeof en, string>;
