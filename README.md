@@ -45,7 +45,7 @@ The screenshots show the app's browser preview with sample data.
 
 ## Install
 
-### Android (8.0 or later)
+### Android (7.0 or later)
 
 1. Download `aether-calendar-1.0.0.apk` from
    [Releases](https://github.com/VanguardArts/Aether-Calendar/releases).

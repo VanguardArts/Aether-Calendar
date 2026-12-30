@@ -2,8 +2,6 @@ package expo.modules.aether
 
 import android.Manifest
 import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -14,6 +12,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -81,8 +80,11 @@ class ReminderStore(private val context: Context) {
     if (Build.VERSION.SDK_INT >= 33 &&
       ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     ) return
-    val channel = NotificationChannel(CHANNEL, prefs.getString("channel", null) ?: "Reminders", NotificationManager.IMPORTANCE_HIGH)
-    context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    // The compat classes also work on Android 7, which has no channels.
+    NotificationManagerCompat.from(context).createNotificationChannel(
+      NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
+        .setName(prefs.getString("channel", null) ?: "Reminders").build(),
+    )
     val id = item.getString("id")
     val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
       action = Intent.ACTION_VIEW
