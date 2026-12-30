@@ -193,7 +193,7 @@ export const de: Strings = {
   restoreFailed: "Falsche Passphrase oder beschädigte Datei.",
   damaged: "Der private Kalender konnte nicht entschlüsselt werden. Aether hat mit einem leeren begonnen und die alte Datei behalten. In den Einstellungen kannst du ein Backup wiederherstellen.",
   about: "Über",
-  aboutText: "Dein Kalender bleibt auf deinem Telefon. Kein Aether-Konto, kein Tracking, keine Werbung. Aether nutzt das Internet nur für CalDAV-Konten, die du hinzufügst.",
+  aboutText: "Private Termine bleiben auf deinem Telefon. Kein Aether-Konto, kein Tracking, keine Werbung. Aether nutzt das Internet nur für CalDAV-Konten, die du hinzufügst.",
   website: "Website",
   support: "Kontakt und Hilfe",
   version: "Version {v}",

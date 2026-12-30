@@ -4,7 +4,7 @@ import { AppState, Platform } from "react-native";
 
 import { useSettings } from "@/context/SettingsContext";
 import type { AetherCalendar, AetherEvent, AetherTask, EventDraft, EventRef, Scope, TaskDraft } from "@/lib/core/types";
-import { refreshReminders, startBackgroundRefresh, syncAll } from "@/lib/data/background";
+import { askForNotifications, refreshReminders, startBackgroundRefresh, syncAll } from "@/lib/data/background";
 import { loadStore } from "@/lib/data/privateStore";
 import {
   device, devicePermission, ensureDeviceCalendar, getCalendars, getDetails, getEvents, getTasks, onAnyChange, removeEventIn,
@@ -123,6 +123,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const save = useCallback(async (ref: EventRef | null, draft: EventDraft, scope: Scope) => {
     await flush();
     await saveEventIn(ref, draft, scope);
+    if (draft.reminders.length) askForNotifications();
     buzz();
     refresh();
     void syncSoon();
@@ -147,6 +148,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const saveTask = useCallback(async (id: string | null, draft: TaskDraft) => {
     await flush();
     await saveTaskIn(id, draft);
+    if (draft.due) askForNotifications();
     refresh();
     void syncSoon();
   }, [flush, refresh, syncSoon]);

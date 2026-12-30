@@ -193,7 +193,7 @@ export const ro: Strings = {
   restoreFailed: "Frază greșită sau fișier deteriorat.",
   damaged: "Calendarul privat nu a putut fi decriptat, așa că Aether a pornit cu unul gol. Fișierul vechi a fost păstrat. Poți restaura un backup din Setări.",
   about: "Despre",
-  aboutText: "Calendarul rămâne pe telefon. Fără cont Aether, fără urmărire, fără reclame. Aether folosește internetul doar pentru conturile CalDAV adăugate de tine.",
+  aboutText: "Evenimentele private rămân pe telefon. Fără cont Aether, fără urmărire, fără reclame. Aether folosește internetul doar pentru conturile CalDAV adăugate de tine.",
   website: "Site web",
   support: "Contact și asistență",
   version: "Versiunea {v}",

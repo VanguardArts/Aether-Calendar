@@ -193,7 +193,7 @@ export const es: Strings = {
   restoreFailed: "Frase incorrecta o archivo dañado.",
   damaged: "El calendario privado no se pudo descifrar y Aether empezó con uno vacío. El archivo anterior se conservó. Puedes restaurar una copia en Ajustes.",
   about: "Acerca de",
-  aboutText: "Tu calendario se queda en el teléfono. Sin cuenta de Aether, sin rastreo, sin anuncios. Aether solo usa internet para las cuentas CalDAV que añadas.",
+  aboutText: "Los eventos privados se quedan en el teléfono. Sin cuenta de Aether, sin rastreo, sin anuncios. Aether solo usa internet para las cuentas CalDAV que añadas.",
   website: "Sitio web",
   support: "Contacto y ayuda",
   version: "Versión {v}",

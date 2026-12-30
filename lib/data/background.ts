@@ -42,6 +42,19 @@ export async function refreshReminders(): Promise<void> {
   await native.setReminders(JSON.stringify(items), t("reminders"), t("hiddenReminder"));
 }
 
+let asked = false;
+/** Ask when the first reminder is set, when it is clear what it is for. */
+export function askForNotifications(): void {
+  if (!native || asked) return;
+  asked = true;
+  const n = native;
+  void readSettings()
+    .then(async (s) => {
+      if (s.reminders && !(await n.notificationsAllowed())) await n.requestNotifications();
+    })
+    .catch((e) => console.warn("Notifications", e));
+}
+
 const running = new Map<string, Promise<void>>();
 
 export function syncOne(account: CalDavAccount): Promise<void> {

@@ -193,7 +193,7 @@ export const fr: Strings = {
   restoreFailed: "Phrase incorrecte ou fichier endommagé.",
   damaged: "Le calendrier privé n'a pas pu être déchiffré. Aether a démarré avec un calendrier vide et conservé l'ancien fichier. Vous pouvez restaurer une sauvegarde dans Réglages.",
   about: "À propos",
-  aboutText: "Votre calendrier reste sur votre téléphone. Pas de compte Aether, pas de pistage, pas de publicité. Aether n'utilise Internet que pour les comptes CalDAV que vous ajoutez.",
+  aboutText: "Les événements privés restent sur votre téléphone. Pas de compte Aether, pas de pistage, pas de publicité. Aether n'utilise Internet que pour les comptes CalDAV que vous ajoutez.",
   website: "Site web",
   support: "Contact et assistance",
   version: "Version {v}",
