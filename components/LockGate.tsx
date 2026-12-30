@@ -104,9 +104,10 @@ export function LockGate({ children }: { children: React.ReactNode }) {
   );
   return (
     <LockContext.Provider value={closed}>
-      {/* Stay mounted once opened, so locking never loses a half-written event. */}
+      {/* Stay mounted once opened, so locking never loses a half-written event.
+          Hidden, not just covered: accessibility services can read covered views. */}
       <View
-        style={{ flex: 1 }}
+        style={{ flex: 1, display: locked ? "none" : "flex" }}
         accessibilityElementsHidden={closed}
         importantForAccessibility={closed ? "no-hide-descendants" : "auto"}
       >

@@ -191,7 +191,7 @@ export const en = {
   restoreFailed: "Wrong passphrase, or the file is damaged.",
   damaged: "The private calendar could not be decrypted, so Aether started with an empty one. The old file was kept. You can restore a backup in Settings.",
   about: "About",
-  aboutText: "Your calendar stays on your phone. No Aether account, no tracking, no ads. Aether only uses the internet for CalDAV accounts you add.",
+  aboutText: "Private events stay on your phone. No Aether account, no tracking, no ads. Aether only uses the internet for CalDAV accounts you add.",
   website: "Website",
   support: "Contact and support",
   version: "Version {v}",
