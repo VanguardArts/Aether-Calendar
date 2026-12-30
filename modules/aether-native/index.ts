@@ -75,6 +75,8 @@ export interface AetherNative {
   saveException(id: string, instance: number, e: NativeEventInput): Promise<string>;
   cancelInstance(id: string, instance: number): Promise<void>;
   cancelRow(id: string): Promise<void>;
+  getExceptions(id: string): Promise<{ id: string; time: number }[]>;
+  moveException(id: string, time: number): Promise<void>;
   createLocalCalendar(title: string, color: string): Promise<string>;
   // iOS
   saveSpan(id: string, instance: number | null, following: boolean, calendarId: string, e: NativeEventInput): Promise<void>;
