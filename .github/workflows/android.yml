@@ -33,7 +33,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build
-        run: ./gradlew :aether-native:assembleDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon -q
+        run: ./gradlew :aether-native:assembleDebugAndroidTest :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -q
         working-directory: android
       - name: Test on an emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -42,7 +42,7 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          script: ./scripts/emulator-test.sh
+          script: ./scripts/launch-test.sh && ./scripts/emulator-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

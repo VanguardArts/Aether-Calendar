@@ -44,6 +44,7 @@ phone.
 | Calendars | Showing and editing the phone's calendars. The app works without it. |
 | Notifications, exact alarms, start at boot | Reminders |
 | Biometrics or Face ID | The app lock |
+| Detect screen capture (Android 14 and later) | Needed by the component that keeps a locked app out of screenshots. Aether does not record or react to screenshots. |
 | Internet | CalDAV accounts you add |
 
 ## Deleting your data

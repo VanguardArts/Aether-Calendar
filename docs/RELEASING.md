@@ -14,6 +14,8 @@ committed or uploaded to GitHub.
    cd android && ./gradlew :app:assembleRelease
    ```
 
+   With an emulator running, `scripts/launch-test.sh` checks that it starts.
+
 4. Sign it:
 
    ```bash
