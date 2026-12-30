@@ -103,6 +103,10 @@ class CalendarStoreTest {
     assertEquals(listOf(times[0], times[2]), begins())
     store.delete(id)
     assertTrue(all().isEmpty())
+    val left = context.contentResolver.query(
+      CalendarContract.Events.CONTENT_URI, arrayOf("_id"), "calendar_id = ?", arrayOf(calendar.toString()), null,
+    )!!.use { it.count }
+    assertEquals(0, left)
   }
 
   @Test fun exceptionsFollowASeriesThatMoves() {
@@ -114,8 +118,8 @@ class CalendarStoreTest {
     val hour = 3_600_000L
     val rows = store.exceptions(id)
     assertEquals(setOf(times[1].toDouble(), times[2].toDouble()), rows.map { it["time"] }.toSet())
-    store.update(id, input(start = times[0] + hour, end = times[0] + hour + 1_800_000, rrule = rule))
     rows.forEach { store.moveException((it["id"] as String).toLong(), (it["time"] as Double).toLong() + hour) }
+    store.update(id, input(start = times[0] + hour, end = times[0] + hour + 1_800_000, rrule = rule))
     assertEquals(listOf(times[0] + hour, times[2] + 2 * hour, times[3] + hour, times[4] + hour), begins())
   }
 

@@ -81,7 +81,9 @@ it("this and following: adds the new series before shortening the old", async ()
 it("moving a series takes its exceptions along", async () => {
   exceptions = [{ id: "8", time: utc("2027-01-11T07:00:00") }];
   await android.save(ref(), draft({ start: "2027-01-13T10:00:00", end: "2027-01-13T10:30:00" }), "all");
-  expect(calls[1]).toEqual(["moveException", "8", utc("2027-01-11T08:00:00")]);
+  // Android redraws the series on update, so its exceptions must be in place by then.
+  expect(names()).toEqual(["moveException", "updateEvent"]);
+  expect(calls[0]).toEqual(["moveException", "8", utc("2027-01-11T08:00:00")]);
 });
 
 it("a changed occurrence keeps using its own row", async () => {

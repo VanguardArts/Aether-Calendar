@@ -73,6 +73,7 @@ export default function SearchScreen() {
         </View>
       </View>
       <SectionList
+        initialNumToRender={24}
         sections={sections}
         keyExtractor={(e) => e.key}
         keyboardShouldPersistTaps="handled"
