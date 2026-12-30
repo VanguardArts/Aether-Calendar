@@ -1,33 +1,150 @@
+<p align="center"><img src="assets/images/icon.png" width="96" alt="Aether Calendar icon"></p>
+
 # Aether Calendar
 
-Aether Calendar — a calendar and scheduling app with a mobile front end and a
-PostgreSQL backend.
+A private, local-first calendar and task app for Android and iOS.
 
-## Structure
+[![License: MIT](https://img.shields.io/badge/License-MIT-8B7CF6.svg)](LICENSE)
 
-- `artifacts/mobile/` — the mobile front end
-- `artifacts/api-server/` — the backend API
-- `lib/` — shared workspace packages
+Aether shows the calendars already on your phone and adds a private one that is
+encrypted and visible only in Aether. There is no Aether account, no tracking
+and no advertising. If you want to sync, you can connect your own CalDAV server.
 
-## Stack
+## Screenshots
 
-- pnpm workspaces, Node.js, TypeScript
-- API: Express · DB: PostgreSQL + Drizzle ORM · Validation: Zod
+| Month | Day | Agenda |
+| --- | --- | --- |
+| ![Month view](docs/screenshots/month.png) | ![Day view with overlapping events](docs/screenshots/day.png) | ![Agenda view](docs/screenshots/agenda.png) |
 
-## Run
+| Event editor | Tasks | Week, light theme |
+| --- | --- | --- |
+| ![Event editor](docs/screenshots/editor.png) | ![Tasks](docs/screenshots/tasks.png) | ![Week view in the light theme](docs/screenshots/week-light.png) |
+
+The screenshots show the app's browser preview with sample data.
+
+## Features
+
+- **Month, week, day and agenda views**, with overlapping events side by side
+  and events lasting several days drawn as one bar.
+- **Your phone's calendars and a private one.** Private events are encrypted on
+  the phone with a key held by the Android Keystore or iOS Keychain.
+- **Repeating events done properly.** Change or delete one event, this and the
+  following ones, or the whole series. Repeat every few days, on chosen
+  weekdays, on "the second Tuesday", until a date or a number of times.
+- **Quick add.** Type "Lunch with Sam tomorrow 13:00 @ Cafe".
+- **Drag to reschedule**, with undo.
+- **Reminders** scheduled by the app itself, without a push service.
+- **Tasks** with due dates, priorities and reminders.
+- **CalDAV sync** for events and tasks, directly with your own server.
+- **Time zones, guests, colors, places and notes.**
+- **Import and export** `.ics` files, and create encrypted backups.
+- **App lock** with fingerprint, face or screen lock. It also hides the app in
+  the app switcher and, by default, event titles in the home-screen widgets.
+- **Home-screen widgets** for the month and the agenda.
+- **Five languages:** English, Romanian, German, Spanish and French.
+
+## Install
+
+### Android (8.0 or later)
+
+1. Download `aether-calendar-1.0.0.apk` from
+   [Releases](https://github.com/VanguardArts/Aether-Calendar/releases).
+2. Open it on your phone. Android asks you to allow installs from the app you
+   opened it with.
+
+### Not available yet
+
+- **iPhone and iPad:** the code supports iOS 15.1 and later (widgets need iOS
+  17), but no build is published. You can [build it yourself](#build-from-source)
+  on a Mac.
+- **Google Play and the App Store.**
+- **Browser:** `pnpm dev` runs a preview for development. It stores data
+  unencrypted in the browser and cannot reach phone calendars or CalDAV servers.
+
+## Usage
+
+- Tap **+** to add an event in words, or tap an empty time slot to open the full
+  editor at that time.
+- Touch and hold an event in the week or day view, then drag it.
+- Tap the layers button to show or hide calendars.
+- **Settings** holds the language, reminders, app lock, CalDAV accounts, import,
+  export and backups.
+- To add a widget, touch and hold an empty spot on your home screen and choose
+  **Widgets**.
+
+### CalDAV
+
+Enter your server's address, username and password in **Settings → CalDAV
+accounts**. Use an app password if your provider offers one; iCloud requires it.
+Only secure (`https`) servers are accepted. If the same event changed on both
+sides, the server's version stays and yours is kept next to it as a copy.
+
+### Good to know
+
+- Backups contain the private calendar and tasks. Phone and CalDAV calendars
+  live in their own accounts.
+- Imported `.ics` files go to the private calendar or a CalDAV calendar.
+- Aether does not send invitations itself. For phone and CalDAV calendars, the
+  account behind the calendar does so if it supports it.
+- iOS does not let apps change the guests of an event.
+- iOS widgets show phone calendars only, because the private calendar can be
+  decrypted by the app alone.
+
+## Update
+
+Install the newer `.apk` over the old one. Your data stays.
+
+## Uninstall
+
+> ⚠️ **Export your data first.** Uninstalling permanently deletes the private
+> calendar, tasks and CalDAV passwords. Use **Settings → Create encrypted
+> backup**, and keep the passphrase: nobody can open the backup without it.
+
+| Platform | Remove the app | What is deleted |
+| --- | --- | --- |
+| Android | Settings → Apps → Aether Calendar → Uninstall | Private calendar, tasks, settings |
+| iOS | Touch and hold the icon → Remove App → Delete App | Private calendar, tasks, settings |
+
+Events in your phone's own calendars and on CalDAV servers are not deleted. The
+"Aether" calendar that the app creates on Android phones without any calendar
+also stays in Android's calendar storage.
+
+## Privacy
+
+- Aether connects to the internet only for CalDAV accounts you add, and only to
+  that server.
+- Events you put in a phone calendar that syncs, such as a Google calendar, are
+  synced by that account as usual.
+- The app contains no analytics, advertising or crash reporting.
+
+See the [privacy policy](PRIVACY.md) for details.
+
+## Build from source
+
+You need Node.js 22 or later and [pnpm](https://pnpm.io/). Android builds also
+need JDK 17 and the Android SDK; iOS builds need a Mac with Xcode.
 
 ```bash
-pnpm --filter @workspace/api-server run dev   # API server (port 5000)
-pnpm run typecheck
-pnpm run build
+pnpm install
+pnpm dev          # browser preview
+pnpm android      # build and run on a connected Android phone or emulator
+pnpm ios          # build and run on an iOS simulator
+pnpm check        # typecheck and tests
 ```
 
-Required env: `DATABASE_URL` (Postgres).
+Expo Go is not enough, because Aether has its own native calendar module.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit
+together, and [docs/RELEASING.md](docs/RELEASING.md) how releases are signed.
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `pnpm check` first, and add a
+test when you change how dates, repeats or sync work. If you change the native
+Android module, also run `scripts/emulator-test.sh` with an emulator running.
 
 ## License
 
-Free and open source under the [MIT License](LICENSE).
-Copyright (c) 2026 Vanguard Arts SRL.
+[MIT](LICENSE) © 2026 [Vanguard Arts SRL](https://vanguardarts.vip/).
 
 ## Vanguard Arts
 

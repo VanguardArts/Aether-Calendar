@@ -1,0 +1,39 @@
+# Releasing
+
+Release builds are signed on a trusted computer. The signing key is never
+committed or uploaded to GitHub.
+
+1. Set the version in `app.json` (`version`, and raise `android.versionCode` and
+   `ios.buildNumber`) and in `package.json`, and add it to `CHANGELOG.md`.
+2. Run `pnpm check` and `scripts/emulator-test.sh`, and try the app on a real
+   phone with a calendar you can afford to lose.
+3. Build the unsigned app:
+
+   ```bash
+   pnpm exec expo prebuild --platform android --clean
+   cd android && ./gradlew :app:assembleRelease :app:bundleRelease
+   ```
+
+4. Sign it:
+
+   ```bash
+   scripts/sign-android.sh
+   ```
+
+5. Merge to `main`, tag it `vX.Y.Z`, and attach the signed `.apk` and its
+   `.sha256` file to the release.
+
+**Back up the keystore and its password.** Android only installs an update that
+is signed with the same key. If the key is lost, users have to uninstall the app
+and lose their private calendar unless they made a backup.
+
+For iOS, open the generated project in Xcode, choose the company's team, and
+archive. The app and its widget share the app group
+`group.com.aethercalendar.app`, which must exist in the developer account.
+
+## Before the first store release
+
+- Google Play asks why the app uses `USE_EXACT_ALARM`: it is a calendar app and
+  uses it for event reminders.
+- The store texts are in [STORE-LISTING.md](STORE-LISTING.md). The stores also
+  need the address of a public copy of [PRIVACY.md](../PRIVACY.md).
