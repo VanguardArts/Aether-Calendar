@@ -1,7 +1,7 @@
-// Custom entry point: boots Expo Router, then (on Android only) registers the
-// headless task that powers the home-screen widgets. The native widget module
-// is required lazily so the web / Expo Go bundle never loads it.
+// Boots Expo Router and, on Android, the task that draws home-screen widgets.
 import "expo-router/entry";
+// Defines the background refresh, which can run without any screen.
+import "./lib/data/background";
 import { Platform } from "react-native";
 
 if (Platform.OS === "android") {

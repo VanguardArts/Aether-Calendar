@@ -1,188 +1,104 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { EmptyState, useBottomInset, useTopInset } from "@/components/common";
-import { useCalendar } from "@/context/CalendarContext";
-import { useSettings } from "@/context/SettingsContext";
+import { EventRow } from "@/components/EventRow";
+import { useEvents } from "@/context/CalendarContext";
 import { useColors } from "@/hooks/useColors";
-import {
-  addDays,
-  format,
-  parseISO,
-  startOfDay,
-} from "@/lib/dateUtils";
+import { parseDateQuery } from "@/lib/core/quickAdd";
+import type { AetherEvent } from "@/lib/core/types";
+import { localDay } from "@/lib/core/tz";
+import { addMonths, endMs, format, startOfDay } from "@/lib/dateUtils";
+import { language, useT } from "@/lib/i18n";
+import { editorOpens } from "@/lib/nav";
 
-function tryParseDate(query: string): Date | null {
-  const q = query.trim().toLowerCase();
-  if (!q) return null;
-  if (q === "today") return startOfDay(new Date());
-  if (q === "tomorrow") return startOfDay(addDays(new Date(), 1));
-  if (q === "yesterday") return startOfDay(addDays(new Date(), -1));
-
-  const formats = [
-    "yyyy-MM-dd",
-    "MM/dd/yyyy",
-    "M/d/yyyy",
-    "MMMM d, yyyy",
-    "MMMM d",
-    "MMM d",
-    "d MMM",
-    "d MMMM",
-  ];
-  // date-fns parse is heavy to import here; use Date parsing + format fallbacks.
-  const native = new Date(query);
-  if (!isNaN(native.getTime()) && /\d/.test(query)) return startOfDay(native);
-  // try "MMM d" style with current year
-  const withYear = new Date(`${query} ${new Date().getFullYear()}`);
-  if (!isNaN(withYear.getTime()) && /[a-z]/i.test(query) && /\d/.test(query)) {
-    return startOfDay(withYear);
-  }
-  void formats;
-  return null;
-}
+const LIMIT = 60;
 
 export default function SearchScreen() {
   const colors = useColors();
+  const t = useT();
   const router = useRouter();
   const topInset = useTopInset();
   const bottomInset = useBottomInset();
-  const { events, setFocusDate } = useCalendar();
-  const { timeFormat } = useSettings();
+  const [text, setText] = useState("");
   const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(text.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [text]);
 
-  const parsedDate = useMemo(() => tryParseDate(query), [query]);
+  // Ten years back, five ahead.
+  const [from, to] = useMemo(() => {
+    const today = startOfDay(new Date());
+    return [addMonths(today, -120), addMonths(today, 60)];
+  }, []);
+  const { events, loaded } = useEvents(from, to, query);
+  const jump = useMemo(() => (query ? parseDateQuery(query, language()) : null), [query]);
+  const sections = useMemo(() => {
+    if (!query) return [];
+    const now = Date.now();
+    const next = events.filter((e) => endMs(e) >= now).slice(0, LIMIT);
+    const past = events.filter((e) => endMs(e) < now).slice(-LIMIT).reverse();
+    return [{ title: t("upcoming"), data: next }, { title: t("past"), data: past }].filter((s) => s.data.length);
+  }, [events, query, t]);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return events
-      .filter(
-        (e) =>
-          e.title.toLowerCase().includes(q) ||
-          (e.notes ?? "").toLowerCase().includes(q) ||
-          (e.location ?? "").toLowerCase().includes(q),
-      )
-      .sort(
-        (a, b) =>
-          Math.abs(parseISO(a.startDate).getTime() - Date.now()) -
-          Math.abs(parseISO(b.startDate).getTime() - Date.now()),
-      )
-      .slice(0, 40);
-  }, [query, events]);
-
-  const jumpToDate = (date: Date) => {
-    setFocusDate(date);
-    router.navigate("/");
+  const open = (event: AetherEvent) => {
+    editorOpens({ event });
+    router.push("/event");
   };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: topInset + 8 }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Search</Text>
-        <View style={[styles.searchBar, { backgroundColor: colors.secondary }]}>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{t("search")}</Text>
+        <View style={[styles.bar, { backgroundColor: colors.secondary }]}>
           <Feather name="search" size={18} color={colors.mutedForeground} />
           <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Events or a date (e.g. tomorrow, Aug 12)"
+            value={text}
+            onChangeText={setText}
+            accessibilityLabel={t("search")}
+            placeholder={t("searchHint")}
             placeholderTextColor={colors.mutedForeground}
             style={[styles.input, { color: colors.foreground }]}
             autoCorrect={false}
             returnKeyType="search"
           />
-          {query.length > 0 ? (
-            <Pressable onPress={() => setQuery("")} hitSlop={8}>
+          {text ? (
+            <Pressable onPress={() => setText("")} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("clear")}>
               <Feather name="x" size={18} color={colors.mutedForeground} />
             </Pressable>
           ) : null}
         </View>
       </View>
-
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 18,
-          paddingBottom: bottomInset + 100,
-        }}
+      <SectionList
+        sections={sections}
+        keyExtractor={(e) => e.key}
         keyboardShouldPersistTaps="handled"
-      >
-        {parsedDate ? (
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: bottomInset + 110 }}
+        ListHeaderComponent={jump ? (
           <Pressable
-            onPress={() => jumpToDate(parsedDate)}
-            style={[styles.jumpCard, { backgroundColor: colors.primary }]}
+            onPress={() => router.navigate({ pathname: "/", params: { date: localDay(jump) } })}
+            accessibilityRole="button"
+            style={[styles.jump, { backgroundColor: colors.primary }]}
           >
             <Feather name="calendar" size={20} color={colors.primaryForeground} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.jumpLabel, { color: colors.primaryForeground }]}>
-                Jump to date
-              </Text>
-              <Text style={[styles.jumpDate, { color: colors.primaryForeground }]}>
-                {format(parsedDate, "EEEE, MMMM d, yyyy")}
-              </Text>
+              <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: colors.primaryForeground }}>{t("jumpTo")}</Text>
+              <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 16, color: colors.primaryForeground }}>{format(jump, "EEEE d MMMM yyyy")}</Text>
             </View>
-            <Feather
-              name="arrow-right"
-              size={20}
-              color={colors.primaryForeground}
-            />
+            <Feather name="arrow-right" size={20} color={colors.primaryForeground} />
           </Pressable>
         ) : null}
-
-        {query.trim().length === 0 ? (
-          <EmptyState
-            icon="search"
-            title="Find anything"
-            subtitle="Search by event title, location, or jump straight to a date."
-          />
-        ) : results.length === 0 && !parsedDate ? (
-          <EmptyState
-            icon="inbox"
-            title="No matches"
-            subtitle={`Nothing found for "${query.trim()}"`}
-          />
-        ) : (
-          results.map((e) => (
-            <Pressable
-              key={e.id}
-              onPress={() => router.push({ pathname: "/event", params: { id: e.id } })}
-              style={({ pressed }) => [
-                styles.resultRow,
-                { backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <View style={[styles.rail, { backgroundColor: e.color }]} />
-              <View style={{ flex: 1 }}>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.resultTitle, { color: colors.foreground }]}
-                >
-                  {e.title}
-                </Text>
-                <Text style={[styles.resultMeta, { color: colors.mutedForeground }]}>
-                  {format(parseISO(e.startDate), "EEE, MMM d")}
-                  {e.allDay
-                    ? " · All day"
-                    : ` · ${format(parseISO(e.startDate), timeFormat === "12h" ? "h:mm a" : "HH:mm")}`}
-                  {e.location ? ` · ${e.location}` : ""}
-                </Text>
-              </View>
-              <Feather
-                name="chevron-right"
-                size={18}
-                color={colors.mutedForeground}
-              />
-            </Pressable>
-          ))
-        )}
-      </ScrollView>
+        renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={[styles.section, { color: colors.mutedForeground }]}>{section.title}</Text>}
+        renderItem={({ item }) => <EventRow event={item} onPress={() => open(item)} />}
+        ListEmptyComponent={
+          !query ? <EmptyState icon="search" title={t("findAnything")} subtitle={t("findAnythingSub")} />
+          : loaded && !jump ? <EmptyState icon="inbox" title={t("noMatches")} /> : null
+        }
+      />
     </View>
   );
 }
@@ -190,35 +106,9 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { paddingHorizontal: 18, paddingBottom: 12 },
-  title: { fontFamily: "Inter_700Bold", fontSize: 24, marginBottom: 14 },
-  searchBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
-  input: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, padding: 0 },
-  jumpCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 18,
-  },
-  jumpLabel: { fontFamily: "Inter_500Medium", fontSize: 12, opacity: 0.85 },
-  jumpDate: { fontFamily: "Inter_700Bold", fontSize: 15, marginTop: 2 },
-  resultRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 14,
-    borderRadius: 14,
-    marginBottom: 10,
-  },
-  rail: { width: 4, alignSelf: "stretch", borderRadius: 2 },
-  resultTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
-  resultMeta: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 3 },
+  title: { fontFamily: "Inter_700Bold", fontSize: 24, marginBottom: 12 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderRadius: 14, height: 48 },
+  input: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 15, padding: 0, height: 48 },
+  jump: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 16, marginBottom: 14 },
+  section: { fontFamily: "Inter_600SemiBold", fontSize: 13, marginTop: 8, marginBottom: 8 },
 });

@@ -54,8 +54,11 @@ const PLACE: Record<Lang, RegExp> = {
 const translate = (text: string, lang: Lang) =>
   lang === "ro" ? RO.reduce((t, [re, to]) => t.replace(re, to), text) : text;
 
-/** Turn "Lunch with Sam tomorrow 1pm at Cafe Lumen" into an event. */
-export function parseQuickAdd(input: string, lang: Lang, now = new Date(), minutes = 60): QuickAdd | null {
+/**
+ * Turn "Lunch with Sam tomorrow 1pm at Cafe Lumen" into an event. Words like
+ * "tomorrow" count from `now`; without any date it goes to `day`.
+ */
+export function parseQuickAdd(input: string, lang: Lang, now = new Date(), day = now, minutes = 60): QuickAdd | null {
   let text = translate(input.trim(), lang);
   if (!text) return null;
   let rrule: string | null = null;
@@ -88,16 +91,18 @@ export function parseQuickAdd(input: string, lang: Lang, now = new Date(), minut
     }
   }
   const title = text.replace(/^[\s,–-]+|[\s,–-]+$/g, "") || input.trim();
-  const start = hit ? hit.start.date() : new Date(now);
+  const start = hit ? hit.start.date() : new Date(day);
+  const dated = !!hit && (["day", "weekday", "month"] as const).some((c) => hit.start.isCertain(c));
+  const length = hit?.end ? hit.end.date().getTime() - start.getTime() : 0;
+  if (!dated && !weekly && day.toDateString() !== now.toDateString()) start.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
   const allDay = !hit?.start.isCertain("hour");
   if (weekly) rrule = `FREQ=WEEKLY;BYDAY=${WEEKDAYS[start.getDay()]}`;
   if (allDay) {
-    const last = hit?.end ? hit.end.date() : start;
+    const last = new Date(start.getTime() + length);
     last.setDate(last.getDate() + 1);
     return { title, location, allDay, start: localDay(start), end: localDay(last), rrule };
   }
-  const end = hit!.end ? hit!.end.date() : new Date(start.getTime() + minutes * 60000);
-  if (end <= start) end.setTime(start.getTime() + minutes * 60000);
+  const end = new Date(start.getTime() + (length > 0 ? length : minutes * 60000));
   return { title, location, allDay, start: localDateToWall(start), end: localDateToWall(end), rrule };
 }
 

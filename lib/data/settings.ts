@@ -21,6 +21,8 @@ export interface Settings {
   reminders: boolean;
   /** Also ring for the phone's own calendars, which other apps may do too. */
   deviceReminders: boolean;
+  /** The invitation to show the phone's calendars was dismissed. */
+  deviceNoticeDismissed: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultReminder: 10,
   reminders: true,
   deviceReminders: Platform.OS === "android",
+  deviceNoticeDismissed: false,
 };
 const KEY = "aether.settings.v1";
 

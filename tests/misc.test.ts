@@ -89,3 +89,10 @@ it("builds a steady grid and sensible new-event times", () => {
   expect(monthMatrix(new Date(2027, 1, 1), 1)).toHaveLength(6);
   expect(nextHour(new Date(2027, 0, 9), new Date(2027, 0, 4, 14, 20)).getHours()).toBe(15);
 });
+
+it("quick add: 'tomorrow' counts from today, a bare time from the day on screen", () => {
+  const now = new Date(2026, 11, 30, 10), day = new Date(2027, 1, 5);
+  expect(parseQuickAdd("Lunch tomorrow 13:00", "en", now, day)?.start).toBe("2026-12-31T13:00:00");
+  expect(parseQuickAdd("Lunch 13:00-14:30", "en", now, day)).toMatchObject({ start: "2027-02-05T13:00:00", end: "2027-02-05T14:30:00" });
+  expect(parseQuickAdd("Holiday", "en", now, day)).toMatchObject({ allDay: true, start: "2027-02-05", end: "2027-02-06" });
+});

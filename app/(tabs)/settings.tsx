@@ -1,242 +1,163 @@
 import { Feather } from "@expo/vector-icons";
-import React from "react";
-import {
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import Constants from "expo-constants";
+import React, { useEffect, useState } from "react";
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { SegmentedControl, useBottomInset, useTopInset } from "@/components/common";
+import { CalendarToggles } from "@/components/CalendarToggles";
+import { Chip, SegmentedControl, useBottomInset, useTopInset } from "@/components/common";
+import { authenticate } from "@/components/LockGate";
+import { reminderLabel } from "@/components/ReminderPicker";
+import { AccountsSection } from "@/components/settings/AccountsSection";
+import { DataSection } from "@/components/settings/DataSection";
+import { Hint, Row, Section, Toggle } from "@/components/ui";
 import { useCalendar } from "@/context/CalendarContext";
-import {
-  useSettings,
-  type CalendarView,
-} from "@/context/SettingsContext";
+import { useSettings } from "@/context/SettingsContext";
 import { useColors } from "@/hooks/useColors";
-import type { TimeFormat, WeekStart } from "@/lib/dateUtils";
+import type { Lang } from "@/lib/core/quickAdd";
+import type { CalendarView } from "@/lib/data/settings";
+import { addDays, format, startOfWeek, type TimeFormat, type WeekStart } from "@/lib/dateUtils";
+import { LANGUAGES, useT } from "@/lib/i18n";
+import { pickCalendar } from "@/lib/pickCalendar";
+import { native } from "@/modules/aether-native";
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+const isNative = Platform.OS !== "web";
+
+function Stack({ label, first, children }: { label: string; first?: boolean; children: React.ReactNode }) {
   const colors = useColors();
   return (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
-        {title}
-      </Text>
-      <View style={[styles.sectionBody, { backgroundColor: colors.card }]}>
-        {children}
-      </View>
-    </View>
-  );
-}
-
-function Row({
-  label,
-  children,
-  last,
-}: {
-  label: string;
-  children: React.ReactNode;
-  last?: boolean;
-}) {
-  const colors = useColors();
-  return (
-    <View
-      style={[
-        styles.row,
-        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-      ]}
-    >
-      <Text style={[styles.rowLabel, { color: colors.foreground }]}>{label}</Text>
+    <View style={[styles.stack, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
+      <Text style={[styles.label, { color: colors.foreground }]}>{label}</Text>
       {children}
     </View>
   );
 }
+const Wrap = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{children}</View>;
 
 export default function SettingsScreen() {
   const colors = useColors();
+  const t = useT();
   const topInset = useTopInset();
   const bottomInset = useBottomInset();
-  const { calendars, isNative } = useCalendar();
-  const {
-    defaultView,
-    weekStartsOn,
-    timeFormat,
-    biometricLock,
-    setDefaultView,
-    setWeekStartsOn,
-    setTimeFormat,
-    setBiometricLock,
-  } = useSettings();
+  const { calendars, hasDevice, permission, requestPermission } = useCalendar();
+  const s = useSettings();
+  const [lockError, setLockError] = useState(false);
+  const [allowed, setAllowed] = useState(true);
+  const weekday = (n: number) => format(addDays(startOfWeek(new Date(), { weekStartsOn: 0 }), n), "EEEE");
+
+  useEffect(() => {
+    void native?.notificationsAllowed().then(setAllowed);
+  }, [s.reminders]);
+
+  // Prove that unlocking works before the lock is turned on or off.
+  const setLock = async (on: boolean) => {
+    setLockError(false);
+    const r = await authenticate();
+    if (r === "ok") await s.update({ biometricLock: on });
+    else setLockError(r === "unavailable");
+  };
+  const setReminders = async (on: boolean) => {
+    await s.update({ reminders: on });
+    if (on && native) {
+      await native.requestNotifications();
+      setAllowed(await native.notificationsAllowed());
+    }
+  };
+  const target = pickCalendar(calendars, s.defaultCalendar);
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScrollView
-        contentContainerStyle={{
-          paddingTop: topInset + 8,
-          paddingHorizontal: 18,
-          paddingBottom: bottomInset + 100,
-        }}
-      >
-        <Text style={[styles.title, { color: colors.foreground }]}>Settings</Text>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={{ paddingTop: topInset + 8, paddingHorizontal: 18, paddingBottom: bottomInset + 110, width: "100%", maxWidth: 680, alignSelf: "center" }}
+    >
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{t("settings")}</Text>
+      {isNative ? null : <Hint>{t("webNotice")}</Hint>}
 
-        <Section title="Calendar">
-          <View style={styles.stackRow}>
-            <Text style={[styles.rowLabel, { color: colors.foreground }]}>
-              Default view
-            </Text>
-            <View style={{ marginTop: 10 }}>
-              <SegmentedControl<CalendarView>
-                value={defaultView}
-                onChange={setDefaultView}
-                options={[
-                  { label: "Month", value: "month" },
-                  { label: "Week", value: "week" },
-                  { label: "Day", value: "day" },
-                ]}
-              />
-            </View>
-          </View>
-          <View
-            style={[
-              styles.stackRow,
-              { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.rowLabel, { color: colors.foreground }]}>
-              Week starts on
-            </Text>
-            <View style={{ marginTop: 10 }}>
-              <SegmentedControl<string>
-                value={String(weekStartsOn)}
-                onChange={(v) => setWeekStartsOn(Number(v) as WeekStart)}
-                options={[
-                  { label: "Sunday", value: "0" },
-                  { label: "Monday", value: "1" },
-                ]}
-              />
-            </View>
-          </View>
-          <View
-            style={[
-              styles.stackRow,
-              { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.rowLabel, { color: colors.foreground }]}>
-              Time format
-            </Text>
-            <View style={{ marginTop: 10 }}>
-              <SegmentedControl<TimeFormat>
-                value={timeFormat}
-                onChange={setTimeFormat}
-                options={[
-                  { label: "12-hour", value: "12h" },
-                  { label: "24-hour", value: "24h" },
-                ]}
-              />
-            </View>
-          </View>
-        </Section>
+      <Section title={t("general")}>
+        <Stack first label={t("language")}>
+          <Wrap>
+            <Chip label={t("systemDefault")} selected={s.language === "system"} onPress={() => void s.update({ language: "system" })} />
+            {(Object.keys(LANGUAGES) as Lang[]).map((l) => <Chip key={l} label={LANGUAGES[l].name} selected={s.language === l} onPress={() => void s.update({ language: l })} />)}
+          </Wrap>
+        </Stack>
+        <Stack label={t("defaultView")}>
+          <SegmentedControl<CalendarView> value={s.defaultView} onChange={(defaultView) => void s.update({ defaultView })} options={(["month", "week", "day", "agenda"] as const).map((value) => ({ value, label: t(value) }))} />
+        </Stack>
+        <Stack label={t("weekStart")}>
+          <SegmentedControl<string> value={String(s.weekStartsOn)} onChange={(v) => void s.update({ weekStartsOn: Number(v) as WeekStart })} options={[1, 6, 0].map((n) => ({ value: String(n), label: weekday(n) }))} />
+        </Stack>
+        <Stack label={t("timeFormat")}>
+          <SegmentedControl<TimeFormat> value={s.timeFormat} onChange={(timeFormat) => void s.update({ timeFormat })} options={[{ value: "24h", label: t("h24") }, { value: "12h", label: t("h12") }]} />
+        </Stack>
+      </Section>
 
-        <Section title="Privacy">
-          <Row label="Biometric lock" last>
-            <Switch
-              value={biometricLock}
-              onValueChange={setBiometricLock}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor="#FFFFFF"
-            />
+      <Section title={t("calendars")}>
+        <CalendarToggles />
+        {hasDevice && permission !== "granted" ? (
+          <Row label={t("deviceAccess")} sub={t("deviceAccessSub")} onPress={() => void (permission === "denied" ? Linking.openSettings() : requestPermission())} />
+        ) : null}
+        <Stack label={t("defaultCalendar")}>
+          <Wrap>
+            {calendars.filter((c) => c.allowsModifications && c.supportsEvents !== false).map((c) => (
+              <Chip key={c.id} label={c.title} dotColor={c.color} selected={c.id === target} onPress={() => void s.update({ defaultCalendar: c.id })} />
+            ))}
+          </Wrap>
+        </Stack>
+      </Section>
+
+      <Section title={t("reminders")}>
+        <Row first label={t("showReminders")}>
+          <Toggle label={t("showReminders")} value={s.reminders} onChange={(v) => void setReminders(v)} />
+        </Row>
+        {s.reminders && !allowed ? <Row danger label={t("notificationsOff")} onPress={() => void Linking.openSettings()} /> : null}
+        {s.reminders && hasDevice ? (
+          <Row label={t("deviceReminders")} sub={t("deviceRemindersSub")}>
+            <Toggle label={t("deviceReminders")} value={s.deviceReminders} onChange={(deviceReminders) => void s.update({ deviceReminders })} />
           </Row>
-          {!isNative ? (
-            <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-              <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-                Biometric unlock activates on your device.
-              </Text>
-            </View>
+        ) : null}
+        <Stack label={t("defaultReminder")}>
+          <Wrap>
+            {[null, 0, 5, 10, 30, 60, 1440].map((m) => (
+              <Chip key={String(m)} label={m === null ? t("none") : reminderLabel(m, false)} selected={s.defaultReminder === m} onPress={() => void s.update({ defaultReminder: m })} />
+            ))}
+          </Wrap>
+        </Stack>
+      </Section>
+
+      {isNative ? (
+        <Section title={t("privacy")}>
+          <Row first label={t("appLock")} sub={t("appLockSub")}>
+            <Toggle label={t("appLock")} value={s.biometricLock} onChange={(v) => void setLock(v)} />
+          </Row>
+          {lockError ? <View style={{ paddingHorizontal: 16 }}><Hint error>{t("lockUnavailable")}</Hint></View> : null}
+          {s.biometricLock ? (
+            <Row label={t("widgetsLocked")}>
+              <Toggle label={t("widgetsLocked")} value={s.widgetsWhenLocked} onChange={(widgetsWhenLocked) => void s.update({ widgetsWhenLocked })} />
+            </Row>
           ) : null}
         </Section>
+      ) : null}
 
-        <Section title="Calendars">
-          {calendars.length === 0 ? (
-            <View style={{ padding: 16 }}>
-              <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-                No calendars found.
-              </Text>
-            </View>
-          ) : (
-            calendars.map((c, i) => (
-              <Row key={c.id} label={c.title} last={i === calendars.length - 1}>
-                <View style={[styles.calDot, { backgroundColor: c.color }]} />
-              </Row>
-            ))
-          )}
-        </Section>
+      <AccountsSection />
+      <DataSection />
+      {isNative ? <Section title={t("widgets")}><View style={{ paddingHorizontal: 16 }}><Hint>{t("widgetsHow")}</Hint></View></Section> : null}
 
+      <Section title={t("about")}>
         <View style={styles.about}>
-          <View style={[styles.aboutBadge, { backgroundColor: colors.secondary }]}>
-            <Feather name="shield" size={18} color={colors.accent} />
-          </View>
-          <Text style={[styles.aboutTitle, { color: colors.foreground }]}>
-            Aether Calendar
-          </Text>
-          <Text style={[styles.aboutText, { color: colors.mutedForeground }]}>
-            Private and open. Your events stay on your device using the native
-            calendar — no accounts, no tracking, no Google services.
-          </Text>
+          <Feather name="shield" size={20} color={colors.accent} />
+          <Text style={[styles.label, { color: colors.foreground, marginTop: 8 }]}>Aether Calendar</Text>
+          <Hint>{t("aboutText")}</Hint>
         </View>
-      </ScrollView>
-    </View>
+        <Row label={t("website")} value="vanguardarts.vip" onPress={() => void Linking.openURL("https://vanguardarts.vip/")} />
+        <Row label={t("support")} onPress={() => void Linking.openURL("https://vanguardarts.vip/contact")} />
+        <Row label={t("version", { v: Constants.expoConfig?.version ?? "" })} sub="© 2026 Vanguard Arts SRL · MIT" />
+      </Section>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  title: { fontFamily: "Inter_700Bold", fontSize: 24, marginBottom: 8 },
-  section: { marginTop: 22 },
-  sectionTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  sectionBody: { borderRadius: 16, overflow: "hidden" },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  stackRow: { paddingHorizontal: 16, paddingVertical: 14 },
-  rowLabel: { fontFamily: "Inter_500Medium", fontSize: 15 },
-  hint: { fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18 },
-  calDot: { width: 16, height: 16, borderRadius: 8 },
-  about: { alignItems: "center", marginTop: 36, paddingHorizontal: 24 },
-  aboutBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  aboutTitle: { fontFamily: "Inter_700Bold", fontSize: 16 },
-  aboutText: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 19,
-    marginTop: 6,
-  },
+  title: { fontFamily: "Inter_700Bold", fontSize: 24 },
+  stack: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
+  label: { fontFamily: "Inter_500Medium", fontSize: 15 },
+  about: { alignItems: "center", paddingHorizontal: 20, paddingTop: 16 },
 });

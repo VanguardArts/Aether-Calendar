@@ -5,7 +5,6 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
@@ -15,21 +14,21 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LockGate } from "@/components/LockGate";
+import { ToastBar } from "@/components/ToastBar";
 import { CalendarProvider } from "@/context/CalendarContext";
 import { SettingsProvider } from "@/context/SettingsContext";
+import { cleanShared } from "@/lib/files";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
-
 function RootLayoutNav() {
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back" }}>
+    <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
         name="event"
-        options={{ presentation: "modal", headerShown: false }}
+        options={{ presentation: "modal", headerShown: false, gestureEnabled: false }}
       />
     </Stack>
   );
@@ -43,6 +42,8 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
+  useEffect(cleanShared, []);
+
   useEffect(() => {
     if (fontsLoaded || fontError) {
       SplashScreen.hideAsync();
@@ -54,19 +55,18 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView>
             <KeyboardProvider>
               <SettingsProvider>
-                <CalendarProvider>
-                  <LockGate>
+                <LockGate>
+                  <CalendarProvider>
                     <RootLayoutNav />
-                  </LockGate>
-                </CalendarProvider>
+                    <ToastBar />
+                  </CalendarProvider>
+                </LockGate>
               </SettingsProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
-        </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );

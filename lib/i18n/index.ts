@@ -55,3 +55,9 @@ const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.del
 export function useLanguage(): Lang {
   return useSyncExternalStore(subscribe, language, language);
 }
+
+/** `t` for components: also redraws them when the language changes. */
+export function useT(): typeof t {
+  useLanguage();
+  return t;
+}

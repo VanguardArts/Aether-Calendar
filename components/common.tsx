@@ -14,12 +14,12 @@ import { useColors } from "@/hooks/useColors";
 
 export function useTopInset(): number {
   const insets = useSafeAreaInsets();
-  return Platform.OS === "web" ? 67 : insets.top;
+  return Platform.OS === "web" ? 12 : insets.top;
 }
 
 export function useBottomInset(): number {
   const insets = useSafeAreaInsets();
-  return Platform.OS === "web" ? 34 : insets.bottom;
+  return Platform.OS === "web" ? 0 : insets.bottom;
 }
 
 interface Option<T extends string> {
@@ -52,6 +52,8 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={opt.value}
             onPress={() => onChange(opt.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             style={[
               styles.segment,
               {
@@ -62,6 +64,7 @@ export function SegmentedControl<T extends string>({
             ]}
           >
             <Text
+              numberOfLines={1}
               style={{
                 color: active ? colors.primaryForeground : colors.mutedForeground,
                 fontFamily: active ? "Inter_600SemiBold" : "Inter_500Medium",
@@ -79,6 +82,7 @@ export function SegmentedControl<T extends string>({
 
 export function IconButton({
   name,
+  label,
   onPress,
   color,
   bg,
@@ -86,6 +90,8 @@ export function IconButton({
   style,
 }: {
   name: React.ComponentProps<typeof Feather>["name"];
+  /** Read aloud by screen readers. */
+  label: string;
   onPress: () => void;
   color?: string;
   bg?: string;
@@ -98,6 +104,8 @@ export function IconButton({
     <Pressable
       onPress={onPress}
       hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         {
           width: dim,
@@ -131,6 +139,8 @@ export function Chip({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
       style={({ pressed }) => [
         styles.chip,
         {
@@ -158,16 +168,18 @@ export function Chip({
 
 export function ColorSwatch({
   color,
+  label,
   selected,
   onPress,
 }: {
   color: string;
+  label: string;
   selected: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
   return (
-    <Pressable onPress={onPress} style={styles.swatchWrap}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} style={styles.swatchWrap}>
       <View
         style={[
           styles.swatch,
@@ -231,7 +243,6 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 999,
     borderWidth: 1,
-    marginRight: 8,
   },
   chipDot: {
     width: 9,
