@@ -10,3 +10,7 @@ autoInstallPeers: false
 onlyBuiltDependencies:
   - esbuild
   - unrs-resolver
+
+# Security fixes that Expo's build tools do not pull in yet.
+overrides:
+  postcss@<8.5.18: ^8.5.18
