@@ -1,2 +1,0 @@
-- [Expo useColors scaffold cast](expo-usecolors-cast.md) — adding a `dark` palette + numeric `radius` to constants/colors breaks the scaffold's `Record` cast in hooks/useColors.ts.
-- [Aether Calendar widgets](aether-widgets.md) — real Android home-screen widgets need a custom dev build (not Expo Go); in-app widget previews communicate the feature in the meantime.
