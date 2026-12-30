@@ -1,8 +1,0 @@
-uploads = []
-outputs = []
-
-[[generated]]
-id = "g_38JHt49DjtwPOvsOZzK"
-uri = "file://artifacts/mobile/assets/images/icon.png"
-type = "image"
-title = "aether calendar icon"

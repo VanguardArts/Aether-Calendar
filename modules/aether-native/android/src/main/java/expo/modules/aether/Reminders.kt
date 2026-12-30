@@ -1,0 +1,145 @@
+package expo.modules.aether
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Rings reminders without a server or Google services. The list is kept
+ * encrypted, because it can hold titles from the private calendar, and only
+ * the nearest reminder has an alarm at any time.
+ */
+class ReminderStore(private val context: Context) {
+  private val prefs = context.getSharedPreferences("aether.reminders", Context.MODE_PRIVATE)
+
+  /** `items` is a JSON array of {id, at, title, body, url, until}. */
+  @Synchronized
+  fun replace(items: String, channel: String, hidden: String) {
+    prefs.edit().putString("items", encrypt(items)).putString("channel", channel).putString("hidden", hidden).apply()
+    scheduleNext()
+  }
+
+  @Synchronized
+  fun ring(now: Long = System.currentTimeMillis()): Int {
+    val items = load()
+    val (due, later) = items.partition { it.getLong("at") <= now }
+    if (due.isEmpty()) {
+      scheduleNext(later)
+      return 0
+    }
+    // After a restart, skip reminders for things that are already over.
+    due.filter { it.optLong("until", Long.MAX_VALUE) > now }.forEach(::notify)
+    prefs.edit().putString("items", encrypt(JSONArray(later).toString())).apply()
+    scheduleNext(later)
+    return due.size
+  }
+
+  fun load(): List<JSONObject> = try {
+    val raw = prefs.getString("items", null)?.let(::decrypt) ?: "[]"
+    JSONArray(raw).let { a -> List(a.length()) { a.getJSONObject(it) } }
+  } catch (e: Exception) {
+    emptyList() // the key is gone (restored backup); the app fills it again
+  }
+
+  private fun scheduleNext(items: List<JSONObject> = load()) {
+    val alarms = context.getSystemService(AlarmManager::class.java)
+    val intent = PendingIntent.getBroadcast(
+      context, 1, Intent(context, ReminderReceiver::class.java).setAction(ACTION),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    alarms.cancel(intent)
+    val at = items.minOfOrNull { it.getLong("at") } ?: return
+    if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+      alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+    } else {
+      alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+    }
+  }
+
+  private fun notify(item: JSONObject) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+      ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) return
+    val channel = NotificationChannel(CHANNEL, prefs.getString("channel", null) ?: "Reminders", NotificationManager.IMPORTANCE_HIGH)
+    context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    val id = item.getString("id")
+    val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+      action = Intent.ACTION_VIEW
+      data = Uri.parse(item.optString("url"))
+    }
+    val tap = open?.let {
+      PendingIntent.getActivity(context, id.hashCode(), it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    fun builder(title: String) = NotificationCompat.Builder(context, CHANNEL)
+      .setSmallIcon(R.drawable.ic_stat_aether)
+      .setContentTitle(title)
+      .setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setContentIntent(tap)
+      .setAutoCancel(true)
+    val notification = builder(item.getString("title"))
+      .setContentText(item.optString("body"))
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+      .setPublicVersion(builder(prefs.getString("hidden", null) ?: "Reminder").build())
+      .build()
+    NotificationManagerCompat.from(context).notify(id, 1, notification)
+  }
+
+  private fun key(): SecretKey {
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (store.getKey(KEY, null) as SecretKey?)?.let { return it }
+    return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+      init(
+        KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+          .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+          .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build(),
+      )
+      generateKey()
+    }
+  }
+
+  private fun encrypt(text: String): String {
+    val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key()) }
+    return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
+  }
+
+  private fun decrypt(text: String): String {
+    val all = Base64.decode(text, Base64.NO_WRAP)
+    val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, all, 0, 12)) }
+    return String(cipher.doFinal(all, 12, all.size - 12))
+  }
+
+  companion object {
+    const val ACTION = "expo.modules.aether.REMINDER"
+    const val CHANNEL = "reminders"
+    private const val KEY = "aether.reminders"
+    private const val CIPHER = "AES/GCM/NoPadding"
+  }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    ReminderStore(context.applicationContext).ring()
+  }
+}
