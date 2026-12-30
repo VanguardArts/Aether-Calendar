@@ -55,3 +55,4 @@ event survives. Every error counts as "stay locked".
 - `scripts/test-caldav.sh` syncs with a real Radicale server.
 - `scripts/emulator-test.sh` runs the Kotlin module against Android's real
   calendar provider.
+- `scripts/launch-test.sh` starts a release build on an emulator.
