@@ -37,6 +37,7 @@ export function AgendaWidgetView({ events, mode, from, to, timeFormat, hidden }:
           <FlexWidget
             key={m}
             clickAction={`AGENDA_MODE_${m.toUpperCase()}`}
+            accessibilityLabel={t(m)}
             style={{ flex: 1, height: 28, alignItems: "center", justifyContent: "center", borderRadius: 14, marginRight: m === "month" ? 0 : 6, backgroundColor: m === mode ? T.primary : T.chip }}
           >
             <TextWidget text={t(m)} style={{ fontSize: 11, fontWeight: m === mode ? "700" : "500", color: m === mode ? T.primaryText : T.muted }} />
