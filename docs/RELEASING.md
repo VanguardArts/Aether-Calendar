@@ -32,6 +32,14 @@ committed or uploaded to GitHub.
 is signed with the same key. If the key is lost, users have to uninstall the app
 and lose their private calendar unless they made a backup.
 
+Every official Android build carries this certificate (SHA-256):
+
+```
+1af6ed124297cf307086b6641ce6b920f4111139d21b8a037ae504dcbd9c7cf2
+```
+
+`apksigner verify --print-certs <file>.apk` shows it.
+
 For iOS, open the generated project in Xcode, choose the company's team, and
 archive. The app and its widget share the app group
 `group.com.aethercalendar.app`, which must exist in the developer account.
