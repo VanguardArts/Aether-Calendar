@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Tests in several time zones
+        run: |
+          pids=()
+          for tz in UTC Europe/Bucharest America/New_York Asia/Kolkata; do TZ=$tz pnpm test & pids+=($!); done
+          for p in "${pids[@]}"; do wait "$p"; done
+      - name: CalDAV against a real server
+        run: |
+          pipx install radicale
+          RADICALE=radicale ./scripts/test-caldav.sh
+      - name: Bundle the app
+        run: pnpm bundle:android && pnpm bundle:ios
