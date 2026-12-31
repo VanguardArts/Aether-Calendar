@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'Calendar and reminder access for Aether Calendar'
   s.author         = 'Vanguard Arts SRL'
   s.homepage       = 'https://vanguardarts.vip/'
-  s.license        = 'MIT'
+  s.license        = 'GPL-3.0-or-later'
   s.platforms      = { :ios => '15.1' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }

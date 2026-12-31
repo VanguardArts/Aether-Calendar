@@ -149,7 +149,7 @@ export default function SettingsScreen() {
         </View>
         <Row label={t("website")} value="vanguardarts.vip" onPress={() => void Linking.openURL("https://vanguardarts.vip/")} />
         <Row label={t("support")} onPress={() => void Linking.openURL("https://vanguardarts.vip/contact")} />
-        <Row label={t("version", { v: Constants.expoConfig?.version ?? "" })} sub="© 2026 Vanguard Arts SRL · MIT" />
+        <Row label={t("version", { v: Constants.expoConfig?.version ?? "" })} sub="© 2026 Vanguard Arts SRL · GPL-3.0-or-later" onPress={() => void Linking.openURL("https://github.com/VanguardArts/Aether-Calendar")} />
       </Section>
     </ScrollView>
   );

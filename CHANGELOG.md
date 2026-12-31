@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-31)
 
 The first complete version.
 
@@ -35,6 +35,7 @@ The first complete version.
 
 ### Changed
 
+- The license is now GPL-3.0-or-later instead of MIT.
 - Links to the app now start with `aethercalendar://`. Widgets placed with an
   earlier build must be added again.
 - The Widgets tab is gone. Settings explains how to add widgets.
