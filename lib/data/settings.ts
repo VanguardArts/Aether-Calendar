@@ -6,6 +6,9 @@ import type { TimeFormat, WeekStart } from "../dateUtils";
 
 export type CalendarView = "month" | "week" | "day" | "agenda";
 
+/** Checking for updates: when the app opens, only on request, or never. */
+export type UpdateChecks = "auto" | "manual" | "off";
+
 export interface Settings {
   defaultView: CalendarView;
   weekStartsOn: WeekStart;
@@ -23,6 +26,7 @@ export interface Settings {
   deviceReminders: boolean;
   /** The invitation to show the phone's calendars was dismissed. */
   deviceNoticeDismissed: boolean;
+  updates: UpdateChecks;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminders: true,
   deviceReminders: Platform.OS === "android",
   deviceNoticeDismissed: false,
+  updates: "manual",
 };
 const KEY = "aether.settings.v1";
 

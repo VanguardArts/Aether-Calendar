@@ -2,6 +2,11 @@
 
 ## 1.0.1 (unreleased)
 
+### Added
+
+- Update checks on Android: automatic, manual (the default) or off. Aether shows
+  what changed and opens the download page.
+
 ### Security
 
 - Updated the libraries with known high-severity vulnerabilities. All but one are

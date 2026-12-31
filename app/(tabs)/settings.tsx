@@ -9,6 +9,7 @@ import { authenticate } from "@/components/LockGate";
 import { reminderLabel } from "@/components/ReminderPicker";
 import { AccountsSection } from "@/components/settings/AccountsSection";
 import { DataSection } from "@/components/settings/DataSection";
+import { UpdatesSection } from "@/components/settings/UpdatesSection";
 import { Hint, Row, Section, Toggle } from "@/components/ui";
 import { useCalendar } from "@/context/CalendarContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -140,6 +141,8 @@ export default function SettingsScreen() {
       <AccountsSection />
       <DataSection />
       {isNative ? <Section title={t("widgets")}><View style={{ paddingHorizontal: 16 }}><Hint>{t("widgetsHow")}</Hint></View></Section> : null}
+
+      <UpdatesSection />
 
       <Section title={t("about")}>
         <View style={styles.about}>
