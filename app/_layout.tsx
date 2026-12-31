@@ -16,6 +16,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LockGate } from "@/components/LockGate";
 import { ToastBar } from "@/components/ToastBar";
+import { UpdateCheck } from "@/components/UpdateCheck";
 import { CalendarProvider } from "@/context/CalendarContext";
 import { SettingsProvider } from "@/context/SettingsContext";
 import { cleanShared } from "@/lib/files";
@@ -64,6 +65,7 @@ export default function RootLayout() {
                   <CalendarProvider>
                     <RootLayoutNav />
                     <ToastBar />
+                    <UpdateCheck />
                   </CalendarProvider>
                 </LockGate>
               </SettingsProvider>

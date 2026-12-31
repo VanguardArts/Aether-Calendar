@@ -30,6 +30,12 @@ the check succeeded.
   such as Google or iCloud, that account syncs it. The app has no part in that.
 - Files you export or share go where you send them. `.ics` files are not
   encrypted. Backups are encrypted with your passphrase.
+- On Android, from version 1.0.1, the app can ask GitHub whether there is a newer
+  version. It does so only when you tap **Check for updates**, or once a day when
+  you open the app if you choose **Automatic**. **Off** turns it off. The request
+  contains nothing about you or your calendar, but like any website, GitHub sees
+  your IP address
+  ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
 - Links in Settings open in your browser.
 
 The app does not include its data in Android's cloud backups. On iOS, a device
@@ -45,7 +51,7 @@ phone.
 | Notifications, exact alarms, start at boot | Reminders |
 | Biometrics or Face ID | The app lock |
 | Detect screen capture (Android 14 and later) | Needed by the component that keeps a locked app out of screenshots. Aether does not record or react to screenshots. |
-| Internet | CalDAV accounts you add |
+| Internet | CalDAV accounts you add, and update checks on Android |
 
 ## Deleting your data
 

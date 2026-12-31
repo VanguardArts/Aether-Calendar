@@ -112,6 +112,18 @@ sides, the server's version stays and yours is kept next to it as a copy.
 
 Install the newer `.apk` over the old one. Your data stays.
 
+From version 1.0.1, Aether on Android can tell you when there is a newer one.
+**Settings → Updates** has three choices:
+
+| Choice | What it does |
+| --- | --- |
+| Automatic | Asks GitHub once a day, when you open the app |
+| Manual (default) | Asks GitHub only when you tap **Check for updates** |
+| Off | Never asks |
+
+Aether opens the download page but does not install anything itself. Version
+1.0.0 has no update check, so install 1.0.1 by hand when it is out.
+
 ## Uninstall
 
 > ⚠️ **Export your data first.** Uninstalling permanently deletes the private
@@ -129,8 +141,9 @@ also stays in Android's calendar storage.
 
 ## Privacy
 
-- Aether connects to the internet only for CalDAV accounts you add, and only to
-  that server.
+- Aether connects to the internet only for CalDAV accounts you add, and on Android
+  to ask GitHub about [updates](#update). By default it asks only when you tap the
+  button.
 - Events you put in a phone calendar that syncs, such as a Google calendar, are
   synced by that account as usual.
 - The app contains no analytics, advertising or crash reporting.
