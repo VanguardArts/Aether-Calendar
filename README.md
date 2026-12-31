@@ -14,11 +14,11 @@ and no advertising. If you want to sync, you can connect your own CalDAV server.
 
 | Month | Day | Agenda |
 | --- | --- | --- |
-| ![Month view](docs/screenshots/month.png) | ![Day view with overlapping events](docs/screenshots/day.png) | ![Agenda view](docs/screenshots/agenda.png) |
+| ![Month view](screenshots/month.png) | ![Day view with overlapping events](screenshots/day.png) | ![Agenda view](screenshots/agenda.png) |
 
 | Event editor | Tasks | Week, light theme |
 | --- | --- | --- |
-| ![Event editor](docs/screenshots/editor.png) | ![Tasks](docs/screenshots/tasks.png) | ![Week view in the light theme](docs/screenshots/week-light.png) |
+| ![Event editor](screenshots/editor.png) | ![Tasks](screenshots/tasks.png) | ![Week view in the light theme](screenshots/week-light.png) |
 
 The screenshots show the app's browser preview with sample data.
 
@@ -45,6 +45,12 @@ The screenshots show the app's browser preview with sample data.
 
 ## Install
 
+| Platform | Format | Status |
+| --- | --- | --- |
+| Android 7.0 or later | `.apk` | Signed file on the Releases page |
+| iPhone and iPad | none yet | [Build it yourself](#build-from-source) on a Mac |
+| Linux, Windows, macOS | none | Aether is a phone app |
+
 ### Android (7.0 or later)
 
 1. Download `aether-calendar-1.0.0.apk` from
@@ -64,6 +70,8 @@ The screenshots show the app's browser preview with sample data.
 
 ## Usage
 
+- Open **Aether Calendar** from your app list. It asks before it reads your
+  phone's calendars, and works without them.
 - Tap **+** to add an event in words, or tap an empty time slot to open the full
   editor at that time.
 - Touch and hold an event in the week or day view, then drag it.

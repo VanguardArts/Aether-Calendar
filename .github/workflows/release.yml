@@ -1,0 +1,44 @@
+name: Release
+# Builds every tagged version. The signing key never leaves our computer, so
+# this makes a draft at most; the signed file is added by hand.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: Check that the versions match the tag
+        run: |
+          node -e '
+            const want = process.env.GITHUB_REF_NAME.slice(1);
+            const got = [require("./package.json").version, require("./app.json").expo.version];
+            if (got.some((v) => v !== want)) throw new Error(`Tag ${want}, files ${got}`);
+          '
+          grep -qF "## ${GITHUB_REF_NAME#v}" CHANGELOG.md
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew :app:assembleRelease --no-daemon -q
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-build
+          path: android/app/build/outputs/apk/release/app-release.apk
+      - name: Make a draft release if there is none
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes
