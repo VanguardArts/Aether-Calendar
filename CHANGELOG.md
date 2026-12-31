@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (unreleased)
+
+### Security
+
+- Updated the libraries with known high-severity vulnerabilities. All but one are
+  used only to build the app. The app contained the other one, but never called
+  the vulnerable code.
+
 ## 1.0.0 (2026-12-31)
 
 The first complete version.
