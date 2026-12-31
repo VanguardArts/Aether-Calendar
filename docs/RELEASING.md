@@ -25,8 +25,17 @@ committed or uploaded to GitHub.
    It reads the keystore from `~/Vanguard-Signing-Keys/aether-calendar/` and asks
    for its password.
 
-5. Merge to `main`, tag it `vX.Y.Z`, and attach the signed `.apk` and its
-   `.sha256` file to the release.
+5. Merge to `main` and create a **draft** release `vX.Y.Z` with the signed `.apk`
+   and its `.sha256` file.
+
+6. Search the files and history for private data, then publish the draft. That
+   creates the tag, and the Release workflow builds the tagged code again and
+   checks that the versions match. If you push a tag first, the workflow makes
+   the draft for you.
+
+The workflow keeps its own build as `unsigned-build` for comparison. Never attach
+that file to a release: it has a public debug signature, and users could not
+update from it.
 
 **Back up the keystore and its password.** Android only installs an update that
 is signed with the same key. If the key is lost, users have to uninstall the app
