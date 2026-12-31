@@ -63,7 +63,7 @@ The screenshots show the app's browser preview with sample data.
 
 ### Android (7.0 or later)
 
-1. Download `aether-calendar-1.0.0.apk` from
+1. Download `aether-calendar-1.0.1.apk` from
    [Releases](https://github.com/VanguardArts/Aether-Calendar/releases).
 2. Open it on your phone. Android asks you to allow installs from the app you
    opened it with.
@@ -122,7 +122,7 @@ From version 1.0.1, Aether on Android can tell you when there is a newer one.
 | Off | Never asks |
 
 Aether opens the download page but does not install anything itself. Version
-1.0.0 has no update check, so install 1.0.1 by hand when it is out.
+1.0.0 has no update check, so install 1.0.1 by hand.
 
 ## Uninstall
 
