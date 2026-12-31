@@ -15,7 +15,7 @@ onlyBuiltDependencies:
 overrides:
   postcss@<8.5.18: ^8.5.18
   "@xmldom/xmldom@<0.8.15": ^0.8.15
-  tar@<8.2.3: ^8.2.3
+  tar@<8.2.3: ^8.2.3 # needs patches/@expo__cli
   # The router only builds query strings and never decodes them, but this keeps
   # the unsafe decoder out of the app. It needs patches/query-string.
   decode-uri-component@<0.5.1: ^0.5.1
@@ -36,4 +36,5 @@ overrides:
   metro-transform-worker@0.83.3: 0.83.8
 
 patchedDependencies:
+  "@expo/cli@54.0.28": patches/@expo__cli@54.0.28.patch
   query-string@7.1.3: patches/query-string@7.1.3.patch
