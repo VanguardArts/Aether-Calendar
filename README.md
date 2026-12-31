@@ -4,7 +4,7 @@
 
 A private, local-first calendar and task app for Android and iOS.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-8B7CF6.svg)](LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-8B7CF6.svg)](LICENSE)
 
 Aether shows the calendars already on your phone and adds a private one that is
 encrypted and visible only in Aether. There is no Aether account, no tracking
@@ -55,7 +55,6 @@ The screenshots show the app's browser preview with sample data.
 
 1. Download `aether-calendar-1.0.0.apk` from
    [Releases](https://github.com/VanguardArts/Aether-Calendar/releases).
-   If it is not there, 1.0.0 is not out yet; [build it yourself](#build-from-source).
 2. Open it on your phone. Android asks you to allow installs from the app you
    opened it with.
 
@@ -153,7 +152,10 @@ Android module, also run `scripts/emulator-test.sh` with an emulator running.
 
 ## License
 
-[MIT](LICENSE) © 2026 [Vanguard Arts SRL](https://vanguardarts.vip/).
+[GPL-3.0-or-later](LICENSE) © 2026 [Vanguard Arts SRL](https://vanguardarts.vip/).
+
+You may use, change and share Aether. If you distribute it or a changed version,
+you must pass on the source code under the same license.
 
 ## Vanguard Arts
 

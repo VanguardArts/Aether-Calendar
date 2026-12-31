@@ -4,6 +4,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # build a version before it is tagged, to sign and test it
 
 permissions:
   contents: write
@@ -20,6 +21,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - name: Check that the versions match the tag
+        if: github.ref_type == 'tag'
         run: |
           node -e '
             const want = process.env.GITHUB_REF_NAME.slice(1);
@@ -37,6 +39,7 @@ jobs:
           name: unsigned-build
           path: android/app/build/outputs/apk/release/app-release.apk
       - name: Make a draft release if there is none
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

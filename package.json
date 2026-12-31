@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "A private, local-first calendar and task app for Android and iOS.",
   "author": "Vanguard Arts SRL (https://vanguardarts.vip/)",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "main": "index.js",
   "packageManager": "pnpm@10.34.10",
