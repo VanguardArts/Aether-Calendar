@@ -10,6 +10,16 @@ Aether shows the calendars already on your phone and adds a private one that is
 encrypted and visible only in Aether. There is no Aether account, no tracking
 and no advertising. If you want to sync, you can connect your own CalDAV server.
 
+> [!IMPORTANT]
+> **Testers wanted.** Aether Calendar has only been tested on an Android 14
+> emulator, not on real phones. Until it has, expect bugs: export your calendars
+> before you rely on it, and try it with a calendar you can afford to lose.
+>
+> If you try it, please [open an issue](https://github.com/VanguardArts/Aether-Calendar/issues/new) with your phone model, Android
+> version and what worked or didn't, even if everything did. We most need to hear
+> about reminders, synced calendars (such as Google), fingerprint unlock, widgets
+> and CalDAV. Issues are public, so leave out private event details.
+
 ## Screenshots
 
 | Month | Day | Agenda |
