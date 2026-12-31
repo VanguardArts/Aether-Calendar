@@ -31,9 +31,9 @@ export function UpdatesSection() {
       {found && updates !== "off" ? (
         <View style={[styles.stack, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
           <Text accessibilityLiveRegion="polite" style={[styles.title, { color: colors.foreground }]}>{t("updateFound", { v: found.version })}</Text>
-          {found.notes ? <Hint>{found.notes}</Hint> : null}
-          <Button icon="external-link" label={t("updateOpen")} onPress={() => void Linking.openURL(releasePage(found.version))} />
           <Hint>{t("updateHow")}</Hint>
+          <Button icon="external-link" label={t("updateOpen")} onPress={() => void Linking.openURL(releasePage(found.version))} />
+          {found.notes ? <Hint>{found.notes}</Hint> : null}
         </View>
       ) : null}
     </Section>

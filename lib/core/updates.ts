@@ -2,7 +2,7 @@
 const REPO = "VanguardArts/Aether-Calendar";
 const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 const TIMEOUT_MS = 15_000;
-const NOTES_MAX = 700;
+const NOTES_MAX = 400;
 
 export interface Release {
   version: string;
@@ -34,7 +34,10 @@ export function plainNotes(markdown: string): string {
     .replace(/\*\*|`/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return plain.length > NOTES_MAX ? `${plain.slice(0, NOTES_MAX).replace(/\s+\S*$/, "")}…` : plain;
+  if (plain.length <= NOTES_MAX) return plain;
+  const cut = plain.slice(0, NOTES_MAX);
+  // Stop after a whole line if there is one.
+  return cut.includes("\n•") ? `${cut.slice(0, cut.lastIndexOf("\n")).trimEnd()}\n…` : `${cut.replace(/\s+\S*$/, "")}…`;
 }
 
 /** The latest release if it is newer than `current`, or null. Throws when GitHub cannot be asked. */

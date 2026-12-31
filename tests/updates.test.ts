@@ -39,7 +39,8 @@ describe("updates", () => {
     expect(plainNotes("Intro\n\n### Fixed\r\n\r\n- **One** `two`\n  three\n- [Four](https://x.y)")).toBe("Fixed\n\n• One two three\n• Four");
     expect(plainNotes("Only text")).toBe("Only text");
     const long = plainNotes(`### A\n\n${"word ".repeat(400)}`);
-    expect(long.length).toBeLessThanOrEqual(701);
+    expect(long.length).toBeLessThanOrEqual(402);
     expect(long.endsWith("word…")).toBe(true);
+    expect(plainNotes(`### A\n\n${"- One change here\n".repeat(60)}`)).toMatch(/• One change here\n…$/);
   });
 });
