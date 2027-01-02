@@ -44,10 +44,16 @@ The screenshots show the app's browser preview with sample data.
 - **Quick add.** Type "Lunch with Sam tomorrow 13:00 @ Cafe".
 - **Drag to reschedule**, with undo.
 - **Reminders** scheduled by the app itself, without a push service.
-- **Tasks** with due dates, priorities and reminders.
+- **Tasks** with due dates, priorities and reminders. A task can repeat: tick it
+  off and it moves on to its next date.
+- **Event details at a glance**, with links, addresses, phone numbers and video
+  calls ready to tap.
+- **Answer invitations** with yes, maybe or no (see [Good to know](#good-to-know)).
 - **CalDAV sync** for events and tasks, directly with your own server.
 - **Time zones, guests, colors, places and notes.**
-- **Import and export** `.ics` files, and create encrypted backups.
+- **Import and export** `.ics` files, and create encrypted backups. On Android,
+  Aether can also back up by itself to a folder you choose, and open `.ics` files
+  and "Add to calendar" from other apps.
 - **App lock** with fingerprint, face or screen lock. It also hides the app in
   the app switcher and, by default, event titles in the home-screen widgets.
 - **Home-screen widgets** for the month and the agenda.
@@ -63,7 +69,7 @@ The screenshots show the app's browser preview with sample data.
 
 ### Android (7.0 or later)
 
-1. Download `aether-calendar-1.0.1.apk` from
+1. Download the newest `aether-calendar-….apk` from
    [Releases](https://github.com/VanguardArts/Aether-Calendar/releases).
 2. Open it on your phone. Android asks you to allow installs from the app you
    opened it with.
@@ -83,6 +89,7 @@ The screenshots show the app's browser preview with sample data.
   phone's calendars, and works without them.
 - Tap **+** to add an event in words, or tap an empty time slot to open the full
   editor at that time.
+- Tap an event to see its details, then **Edit** to change it.
 - Touch and hold an event in the week or day view, then drag it.
 - Tap the layers button to show or hide calendars.
 - **Settings** holds the language, reminders, app lock, CalDAV accounts, import,
@@ -97,6 +104,15 @@ accounts**. Use an app password if your provider offers one; iCloud requires it.
 Only secure (`https`) servers are accepted. If the same event changed on both
 sides, the server's version stays and yours is kept next to it as a copy.
 
+### Automatic backups (Android)
+
+**Settings → Automatic backup** asks for a passphrase and a folder. Aether then
+writes an encrypted backup about once a day if something changed, and keeps the
+last 10. A folder that exists only on this phone does not help if you lose the
+phone, so choose one that another app copies elsewhere, such as Nextcloud or
+Syncthing. To open a backup, use **Settings → Restore backup** and the
+passphrase.
+
 ### Good to know
 
 - Backups contain the private calendar and tasks. Phone and CalDAV calendars
@@ -104,6 +120,9 @@ sides, the server's version stays and yours is kept next to it as a copy.
 - Imported `.ics` files go to the private calendar or a CalDAV calendar.
 - Aether does not send invitations itself. For phone and CalDAV calendars, the
   account behind the calendar does so if it supports it.
+- You can answer invitations in CalDAV calendars and, on Android, in phone
+  calendars. Whether the organizer hears about it depends on the calendar's
+  account. iOS does not let apps answer invitations; Aether shows your answer.
 - iOS does not let apps change the guests of an event.
 - iOS widgets show phone calendars only, because the private calendar can be
   decrypted by the app alone.
@@ -137,7 +156,8 @@ Aether opens the download page but does not install anything itself. Version
 
 Events in your phone's own calendars and on CalDAV servers are not deleted. The
 "Aether" calendar that the app creates on Android phones without any calendar
-also stays in Android's calendar storage.
+also stays in Android's calendar storage. So do automatic backups, in the folder
+you chose.
 
 ## Privacy
 
