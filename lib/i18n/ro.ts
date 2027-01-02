@@ -243,7 +243,7 @@ export const ro: Strings = {
   answerYes: "Da",
   answerMaybe: "Poate",
   answerNo: "Nu",
-  answerSaved: "Răspuns salvat. Contul calendarului îl anunță pe organizator.",
+  answerSaved: "Răspuns salvat. Organizatorul este anunțat dacă contul calendarului permite asta.",
   scopeAnswer: "Pentru ce evenimente răspunzi?",
   autoBackup: "Backup automat",
   autoBackupSub: "O dată pe zi, când s-a schimbat ceva, într-un dosar ales de tine.",

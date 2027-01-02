@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,7 +15,7 @@ import { useColors } from "@/hooks/useColors";
 import { callLink, isWebLink, linkify, plainText } from "@/lib/core/links";
 import type { Attendee, Reply } from "@/lib/core/types";
 import { deviceTimeZone, offsetAt, utcToWall, wallToLocalDate } from "@/lib/core/tz";
-import { getDetails } from "@/lib/data/repository";
+import { getDetails, getEvents } from "@/lib/data/repository";
 import { addDays, endMs, format, formatTime, isSameDay, startMs, type TimeFormat } from "@/lib/dateUtils";
 import { draftFromEvent } from "@/lib/draft";
 import { useT } from "@/lib/i18n";
@@ -39,10 +39,10 @@ export default function EventDetails() {
   const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { calendars, remove, reply, notify } = useCalendar();
+  const { calendars, remove, reply, notify, version } = useCalendar();
   const { timeFormat } = useSettings();
   const { ask, dialog } = useAsk();
-  const [event] = useState(() => editorInput().event);
+  const [event, setEvent] = useState(() => editorInput().event);
   const [answer, setAnswer] = useState<Reply | undefined>(event?.reply);
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState<{ attendees: Attendee[]; organizer?: string; rrule: string | null } | null>(null);
@@ -54,7 +54,19 @@ export default function EventDetails() {
     return () => {
       live = false;
     };
-  }, [event, answer]);
+  }, [event]);
+
+  /** Answers and syncing can change the event while it is open. */
+  const shown = event?.key, from = event ? startMs(event) : 0, to = event ? endMs(event) + 1 : 0;
+  const reload = useCallback(async () => {
+    const found = shown && (await getEvents(from, to)).find((x) => x.key === shown);
+    if (!found) return;
+    setEvent(found);
+    setAnswer(found.reply);
+  }, [shown, from, to]);
+  useEffect(() => {
+    reload().catch((e) => console.warn("Could not reload the event", e));
+  }, [reload, version]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
   // The app was restarted on this page: there is nothing to show any more.
@@ -88,6 +100,7 @@ export default function EventDetails() {
     try {
       await reply(event, next, scope);
       setAnswer(next);
+      await reload(); // the next answer must go to the row this one made
       notify(t("answerSaved"));
     } catch (e) {
       console.warn("Could not answer", e);

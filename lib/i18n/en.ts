@@ -241,7 +241,7 @@ export const en = {
   answerYes: "Yes",
   answerMaybe: "Maybe",
   answerNo: "No",
-  answerSaved: "Answer saved. The calendar's account tells the organizer.",
+  answerSaved: "Answer saved. The organizer is told if the calendar's account supports it.",
   scopeAnswer: "Answer for which events?",
   autoBackup: "Automatic backup",
   autoBackupSub: "Once a day, when something changed, to a folder you choose.",

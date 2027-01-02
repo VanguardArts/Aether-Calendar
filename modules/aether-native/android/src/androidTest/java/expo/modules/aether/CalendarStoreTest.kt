@@ -177,7 +177,7 @@ class CalendarStoreTest {
       if (rrule == null) put(CalendarContract.Events.DTEND, at("2027-01-04 10:00"))
       else { put(CalendarContract.Events.RRULE, rrule); put(CalendarContract.Events.DURATION, "P3600S") }
     })!!)
-    for ((email, status) in listOf("aether" to CalendarContract.Attendees.ATTENDEE_STATUS_INVITED, "ann@example.com" to CalendarContract.Attendees.ATTENDEE_STATUS_ACCEPTED)) {
+    for ((email, status) in listOf("Aether" to CalendarContract.Attendees.ATTENDEE_STATUS_INVITED, "ann@example.com" to CalendarContract.Attendees.ATTENDEE_STATUS_ACCEPTED)) {
       context.contentResolver.insert(CalendarContract.Attendees.CONTENT_URI, ContentValues().apply {
         put(CalendarContract.Attendees.EVENT_ID, id)
         put(CalendarContract.Attendees.ATTENDEE_EMAIL, email)

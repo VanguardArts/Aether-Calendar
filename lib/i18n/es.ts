@@ -243,7 +243,7 @@ export const es: Strings = {
   answerYes: "Sí",
   answerMaybe: "Quizá",
   answerNo: "No",
-  answerSaved: "Respuesta guardada. La cuenta del calendario avisa al organizador.",
+  answerSaved: "Respuesta guardada. Se avisa al organizador si la cuenta del calendario lo permite.",
   scopeAnswer: "¿Para qué eventos respondes?",
   autoBackup: "Copia automática",
   autoBackupSub: "Una vez al día, si algo cambió, en la carpeta que elijas.",

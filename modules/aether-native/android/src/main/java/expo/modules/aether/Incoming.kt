@@ -10,13 +10,14 @@ import android.provider.CalendarContract.Events
 /** What another app asked Aether to open: an .ics file, a new event or a day. */
 object Incoming {
   private const val DONE = "expo.modules.aether.DONE"
+  private const val EVENTS = "vnd.android.cursor.dir/event"
   private const val MAX_BYTES = 10 * 1024 * 1024
 
   fun concerns(intent: Intent?): Boolean = when {
     intent == null || intent.getBooleanExtra(DONE, false) -> false
     // Reopened from the list of recent apps: this was dealt with before.
     intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> false
-    intent.action == Intent.ACTION_INSERT || intent.action == Intent.ACTION_EDIT -> intent.data?.host == CalendarContract.AUTHORITY || intent.type == Events.CONTENT_TYPE
+    intent.action == Intent.ACTION_INSERT || intent.action == Intent.ACTION_EDIT -> intent.type == EVENTS || intent.data?.host == CalendarContract.AUTHORITY
     intent.action == Intent.ACTION_VIEW -> intent.data?.scheme == ContentResolver.SCHEME_CONTENT
     intent.action == Intent.ACTION_SEND -> true
     else -> false

@@ -210,8 +210,10 @@ export class DeviceCalendars {
   }
 
   async respond(ref: EventRef, reply: Reply, scope: "this" | "all"): Promise<void> {
-    if (!ref.recurring || scope === "all") return this.native.respond(ref.id, null, reply);
-    if (ref.rowId) return this.native.respond(ref.rowId, null, reply);
+    // An occurrence that was changed before has a row, and an answer, of its own.
+    if (!ref.recurring || scope === "all") await this.native.respond(ref.id, null, reply);
+    if (ref.rowId) await this.native.respond(ref.rowId, null, reply);
+    if (!ref.recurring || scope === "all" || ref.rowId) return;
     const series = await this.native.getSeries(ref.id);
     if (!series) throw new Error("Event not found");
     return this.native.respond(ref.id, this.toNativeInstant(ref.instance, series.allDay), reply);

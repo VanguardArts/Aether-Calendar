@@ -243,7 +243,7 @@ export const de: Strings = {
   answerYes: "Ja",
   answerMaybe: "Vielleicht",
   answerNo: "Nein",
-  answerSaved: "Antwort gespeichert. Das Konto des Kalenders informiert den Organisator.",
+  answerSaved: "Antwort gespeichert. Der Organisator wird informiert, wenn das Konto des Kalenders das unterstützt.",
   scopeAnswer: "Für welche Termine antworten?",
   autoBackup: "Automatisches Backup",
   autoBackupSub: "Einmal am Tag bei Änderungen, in einen Ordner deiner Wahl.",

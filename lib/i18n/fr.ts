@@ -243,7 +243,7 @@ export const fr: Strings = {
   answerYes: "Oui",
   answerMaybe: "Peut-être",
   answerNo: "Non",
-  answerSaved: "Réponse enregistrée. Le compte du calendrier prévient l'organisateur.",
+  answerSaved: "Réponse enregistrée. L'organisateur est prévenu si le compte du calendrier le permet.",
   scopeAnswer: "Répondre pour quels événements ?",
   autoBackup: "Sauvegarde automatique",
   autoBackupSub: "Une fois par jour, en cas de changement, dans le dossier de votre choix.",

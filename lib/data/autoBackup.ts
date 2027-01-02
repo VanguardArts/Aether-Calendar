@@ -50,7 +50,7 @@ export async function pickBackupFolder(): Promise<{ uri: string; folder: string 
   try {
     const { uri } = await Directory.pickDirectoryAsync();
     const id = decodeURIComponent(uri.split("/tree/").pop() ?? uri);
-    return { uri, folder: id.split("/document/")[0].split(":").pop() || id };
+    return { uri, folder: id.split("/document/")[0].split(":").pop()?.replace(/\/+$/, "") || id };
   } catch (e) {
     console.warn("No folder", e);
     return null;
