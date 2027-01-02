@@ -1,6 +1,6 @@
 {
   "name": "aether-calendar",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A private, local-first calendar and task app for Android and iOS.",
   "author": "Vanguard Arts SRL (https://vanguardarts.vip/)",
   "license": "GPL-3.0-or-later",
@@ -65,7 +65,8 @@
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
     "react-native-web": "^0.21.0",
-    "react-native-worklets": "0.5.1"
+    "react-native-worklets": "0.5.1",
+    "tldts": "^7.6.10"
   },
   "devDependencies": {
     "@bacons/apple-targets": "^4.0.0",

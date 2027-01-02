@@ -3,10 +3,11 @@
  * CalDAV calendars. Everything here is pure; encryption and files live in
  * lib/data/privateStore.ts.
  */
-import type { AetherEvent, AetherTask, Attendee, EventDraft, EventRef, Scope, TaskDraft } from "./types";
+import type { AetherEvent, AetherTask, Attendee, EventDraft, EventRef, Reply, Scope, TaskDraft } from "./types";
 import { expandRule, remainingRule, sameRule, truncateRule } from "./rrule";
 import { alignRule, fromInstant, planSeriesEdit, shiftRule, toInstant } from "./series";
-import { fakeFromWall } from "./tz";
+import { cleanTask } from "./tasks";
+import { fakeFromWall, wallFromFake } from "./tz";
 
 export interface EventFields {
   title: string;
@@ -19,6 +20,9 @@ export interface EventFields {
   reminders: number[];
   attendees: Attendee[];
   color?: string | null;
+  /** Read from the server only; the editor does not change these. */
+  organizer?: string;
+  link?: string;
 }
 export interface Override extends EventFields {
   /** The start the rule generated, in the series' own zone. */
@@ -40,6 +44,8 @@ export interface StoredEvent extends EventFields, Synced {
   rdates: string[];
   overrides: Override[];
   sequence: number;
+  /** Called off by the organizer: kept for syncing, but not shown. */
+  cancelled?: boolean;
 }
 export interface StoredTask extends AetherTask, Synced {
   uid: string;
@@ -60,6 +66,8 @@ export interface CalDavAccount {
   name: string;
   serverUrl: string;
   username: string;
+  /** The account's own addresses, as told by the server. */
+  emails?: string[];
   lastSync?: number;
   lastError?: string;
 }
@@ -99,8 +107,15 @@ const fieldsOf = (d: EventDraft): EventFields => ({
   color: d.color ?? null,
 });
 
-function toOccurrence(e: StoredEvent, f: EventFields, original: string, cal: StoredCalendar): AetherEvent {
+const has = (me: string[], email?: string) => !!email && me.includes(email.toLowerCase());
+
+/** Your own line among the guests, when somebody else is the organizer. */
+const ownLine = (f: EventFields, me: string[]) =>
+  f.organizer && !has(me, f.organizer) ? f.attendees.find((a) => has(me, a.email)) : undefined;
+
+function toOccurrence(e: StoredEvent, f: EventFields, original: string, cal: StoredCalendar, me: string[]): AetherEvent {
   const instance = toInstant(original, e.timeZone);
+  const own = ownLine(f, me);
   return {
     key: `${e.id}@${instance}`,
     id: e.id,
@@ -119,31 +134,49 @@ function toOccurrence(e: StoredEvent, f: EventFields, original: string, cal: Sto
     instance,
     reminders: f.reminders,
     attendees: f.attendees,
+    ...(own ? { reply: own.status ?? "pending", canReply: !cal.readOnly } : {}),
+    link: f.link,
     readOnly: !!cal.readOnly,
   };
 }
 
-/** Every occurrence that overlaps [from, to). */
-export function occurrences(e: StoredEvent, cal: StoredCalendar, from: number, to: number): AetherEvent[] {
+/** Working out a long series is slow. Stored events never change in place, so this can be kept. */
+const expanded = new WeakMap<StoredEvent, { to: number; starts: string[] }>();
+function startsUntil(e: StoredEvent, to: number): string[] {
+  if (!e.rrule) return [e.start];
+  let known = expanded.get(e);
+  if (!known || known.to < to) {
+    // Some way ahead, so that turning the page is quick.
+    const ahead = to + 400 * 86400000;
+    expanded.set(e, (known = { to: ahead, starts: expandRule(e.rrule, e.start, e.timeZone, ahead) }));
+  }
+  return known.starts;
+}
+
+/** Every occurrence that overlaps [from, to). `me` holds the account's own addresses. */
+export function occurrences(e: StoredEvent, cal: StoredCalendar, from: number, to: number, me: string[] = []): AetherEvent[] {
+  if (e.cancelled) return [];
   const out: AetherEvent[] = [];
   const push = (f: EventFields, original: string) => {
     const s = toInstant(f.start, f.timeZone);
     const en = toInstant(f.end, f.timeZone);
-    if (en <= s ? s >= from && s < to : s < to && en > from) out.push(toOccurrence(e, f, original, cal));
+    if (en <= s ? s >= from && s < to : s < to && en > from) out.push(toOccurrence(e, f, original, cal, me));
   };
-  if (!e.rrule && !e.rdates.length) {
-    push(e, e.start);
-    return out;
-  }
   const duration = fakeFromWall(e.end) - fakeFromWall(e.start);
   // A day of slack covers every possible zone offset.
-  const starts = new Set(e.rrule ? expandRule(e.rrule, e.start, e.timeZone, to + 86400000) : [e.start]);
+  const near = (fake: number) => fake <= to + 86400000 && fake + duration >= from - 86400000;
+  if (!e.rrule && !e.rdates.length) {
+    if (near(fakeFromWall(e.start))) push(e, e.start);
+    return out;
+  }
+  const starts = new Set(startsUntil(e, to + 86400000));
   for (const r of e.rdates) starts.add(r);
   const skip = new Set([...e.exdates, ...e.overrides.map((o) => o.recurrence)]);
   for (const start of starts) {
     if (skip.has(start)) continue;
-    if (fakeFromWall(start) + duration < from - 86400000) continue;
-    const end = new Date(fakeFromWall(start) + duration).toISOString().slice(0, e.allDay ? 10 : 19);
+    const fake = fakeFromWall(start);
+    if (!near(fake)) continue;
+    const end = wallFromFake(fake + duration).slice(0, e.allDay ? 10 : 19);
     push({ ...e, start, end }, start);
   }
   for (const o of e.overrides) push(o, o.recurrence);
@@ -152,13 +185,14 @@ export function occurrences(e: StoredEvent, cal: StoredCalendar, from: number, t
 
 export function docOccurrences(doc: StoreDoc, from: number, to: number, query?: string): AetherEvent[] {
   const cals = new Map(doc.calendars.map((c) => [c.id, c]));
+  const mine = new Map(doc.accounts.map((a) => [a.id, [...(a.emails ?? []), a.username.toLowerCase()]]));
   const q = query?.toLocaleLowerCase();
   const hit = (f: EventFields) =>
     !q || [f.title, f.notes, f.location].some((s) => s?.toLocaleLowerCase().includes(q));
   return doc.events.flatMap((e) => {
     const cal = cals.get(e.calendarId);
     if (!cal || !(hit(e) || e.overrides.some(hit))) return [];
-    const all = occurrences(e, cal, from, to);
+    const all = occurrences(e, cal, from, to, mine.get(cal.accountId ?? ""));
     return q ? all.filter((o) => hit({ ...e, ...o } as EventFields)) : all;
   });
 }
@@ -222,7 +256,8 @@ export function saveEvent(
   const repeating = !!e.rrule || e.rdates.length > 0;
 
   if (repeating && scope === "this") {
-    const o: Override = { ...fieldsOf(draft), recurrence: original };
+    const { organizer, link } = e.overrides.find((x) => x.recurrence === original) ?? e;
+    const o: Override = { ...fieldsOf(draft), organizer, link, recurrence: original };
     return put(doc, touch({ ...e, overrides: [...e.overrides.filter((x) => x.recurrence !== original), o] }));
   }
 
@@ -266,6 +301,29 @@ export function saveEvent(
   return put(bury(doc, e), { ...next, href: undefined, etag: undefined });
 }
 
+/**
+ * Answer an invitation. This is not an edit of the event itself, so its
+ * sequence number, which belongs to the organizer, stays the same.
+ */
+export function setReply(doc: StoreDoc, ref: EventRef, reply: Reply, scope: "this" | "all"): StoreDoc {
+  const e = find(doc, ref.id);
+  writable(doc, e.calendarId);
+  const account = doc.accounts.find((a) => a.id === doc.calendars.find((c) => c.id === e.calendarId)?.accountId);
+  const me = account ? [...(account.emails ?? []), account.username.toLowerCase()] : [];
+  const answer = <T extends EventFields>(f: T): T => ({
+    ...f, attendees: f.attendees.map((a) => (has(me, a.email) ? { ...a, status: reply } : a)),
+  });
+  if (!ref.recurring || scope === "all") return put(doc, { ...answer(e), overrides: e.overrides.map(answer), dirty: true });
+  const original = fromInstant(ref.instance, e.allDay, e.timeZone);
+  const existing = e.overrides.find((o) => o.recurrence === original);
+  const { title, notes, location, allDay, timeZone, reminders, attendees, color, organizer, link } = e;
+  const end = wallFromFake(fakeFromWall(original) + fakeFromWall(e.end) - fakeFromWall(e.start)).slice(0, e.allDay ? 10 : 19);
+  const o: Override = existing ?? {
+    title, notes, location, allDay, timeZone, reminders, attendees, color, organizer, link, start: original, end, recurrence: original,
+  };
+  return put(doc, { ...e, overrides: [...e.overrides.filter((x) => x !== existing), answer(o)], dirty: true });
+}
+
 function headOf(e: StoredEvent, original: string): StoredEvent {
   return {
     ...e,
@@ -294,6 +352,7 @@ export function removeEvent(doc: StoreDoc, ref: EventRef, scope: Scope): StoreDo
 
 export function saveTask(doc: StoreDoc, id: string | null, draft: TaskDraft, newId: string): StoreDoc {
   writable(doc, draft.calendarId);
+  draft = cleanTask(draft);
   if (!id) return { ...doc, tasks: [...doc.tasks, { ...draft, id: newId, uid: newId, dirty: true }] };
   const t = doc.tasks.find((x) => x.id === id);
   if (!t) throw new Error("Task not found");

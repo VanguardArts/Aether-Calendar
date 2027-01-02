@@ -73,7 +73,7 @@ export default function CalendarScreen() {
 
   const open = (event: AetherEvent) => {
     editorOpens({ event });
-    router.push("/event");
+    router.push("/details");
   };
   const createAt = (d: Date) => {
     editorOpens({ draft: { start: localDateToWall(d) } });

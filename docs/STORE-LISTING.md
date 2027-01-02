@@ -24,7 +24,9 @@ PLAN
 • Month, week, day and agenda views
 • Add events in words: "Lunch with Sam tomorrow 13:00"
 • Drag an event to another time, and undo it if you change your mind
-• Tasks with due dates and priorities
+• Tasks with due dates and priorities, which can repeat
+• Tap the links, places and phone numbers in an event
+• Answer invitations (on iPhone, in CalDAV calendars only)
 
 REPEAT
 • Every few days, on chosen weekdays, or on the second Tuesday of the month
@@ -33,7 +35,7 @@ REPEAT
 STAY PRIVATE
 • Lock the app with your fingerprint, face or screen lock
 • Hide event titles in widgets
-• Encrypted backups that only your passphrase opens
+• Encrypted backups that only your passphrase opens, made automatically on Android
 
 SYNC ON YOUR TERMS
 • Connect your own CalDAV server, such as Nextcloud, Fastmail, iCloud or Radicale

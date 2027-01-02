@@ -50,9 +50,29 @@ export function fakeFromWall(wall: string): number {
   return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
 }
 
-/** Offset from UTC in ms at an instant. */
+const DAY = 86400000;
+/** Offsets at the start of each UTC day, per zone. */
+const days = new Map<string, Map<number, number>>();
+
+/**
+ * Offset from UTC in ms at an instant. Asking Intl is slow, so it is asked
+ * once per day, and for the exact moment only on days when the clocks change.
+ */
 export function offsetAt(ms: number, tz: string): number {
   if (tz === "UTC") return 0;
+  let known = days.get(tz);
+  if (!known) days.set(tz, (known = new Map()));
+  const at = (day: number) => {
+    let o = known.get(day);
+    if (o === undefined) known.set(day, (o = exactOffset(day * DAY, tz)));
+    return o;
+  };
+  const day = Math.floor(ms / DAY);
+  const before = at(day);
+  return before === at(day + 1) ? before : exactOffset(ms, tz);
+}
+
+function exactOffset(ms: number, tz: string): number {
   const p: Record<string, number> = {};
   for (const part of formatter(tz).formatToParts(new Date(ms))) {
     if (part.type !== "literal") p[part.type] = Number(part.value);

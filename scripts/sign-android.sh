@@ -20,6 +20,16 @@ apksigner=${APKSIGNER:-$tools/apksigner}
 zipalign=${ZIPALIGN:-$tools/zipalign}
 
 [ -f "$apk" ] || { echo "No build at $apk. See docs/RELEASING.md." >&2; exit 1; }
+# Compiled code can contain the folder it was built in, and so your user name.
+unzipped=$(mktemp -d "${apk%/*}/check.XXXXXX")
+trap 'rm -rf "$unzipped"' EXIT
+unzip -q "$apk" -d "$unzipped"
+if grep -rlaF "$HOME/" "$unzipped" >&2; then
+  echo "These files contain the path of your home folder. See docs/RELEASING.md." >&2
+  exit 1
+fi
+rm -rf "$unzipped"
+
 if [ ! -f "$store" ]; then
   if [ "${CREATE_KEY:-}" != 1 ]; then
     echo "No key at $store. Restore it from your backup." >&2

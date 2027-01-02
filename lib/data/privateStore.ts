@@ -5,6 +5,7 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 import { bytesToHex, hexToBytes, open, seal } from "../core/crypto";
+import { upgradeDoc } from "../core/ics";
 import { emptyDoc, parseDoc, type StoreDoc } from "../core/store";
 
 /**
@@ -49,7 +50,7 @@ async function read(): Promise<StoreDoc> {
   const k = await key(false); // throws if the keystore is unavailable: do not guess
   try {
     if (!k) throw new Error("The key is missing");
-    return parseDoc(open(await file.text(), k));
+    return upgradeDoc(parseDoc(open(await file.text(), k)));
   } catch (e) {
     console.warn("The private store could not be opened", e);
     file.move(new File(Paths.document, `${FILE}.damaged-${Date.now()}`));

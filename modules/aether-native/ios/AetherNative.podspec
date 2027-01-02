@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name           = 'AetherNative'
-  s.version        = '1.0.1'
+  s.version        = '1.1.0'
   s.summary        = 'Calendar and reminder access for Aether Calendar'
   s.author         = 'Vanguard Arts SRL'
   s.homepage       = 'https://vanguardarts.vip/'

@@ -3,13 +3,17 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, Platform } from "react-native";
 
 import { useSettings } from "@/context/SettingsContext";
-import type { AetherCalendar, AetherEvent, AetherTask, EventDraft, EventRef, Scope, TaskDraft } from "@/lib/core/types";
+import type { AetherCalendar, AetherEvent, AetherTask, EventDraft, EventRef, Reply, Scope, TaskDraft } from "@/lib/core/types";
+import { runAutoBackup } from "@/lib/data/autoBackup";
 import { askForNotifications, refreshReminders, startBackgroundRefresh, syncAll } from "@/lib/data/background";
 import { loadStore } from "@/lib/data/privateStore";
 import {
   device, devicePermission, ensureDeviceCalendar, getCalendars, getDetails, getEvents, getTasks, onAnyChange, removeEventIn,
-  removeTaskIn, saveEventIn, saveTaskIn, type Permission,
+  removeTaskIn, replyTo, saveEventIn, saveTaskIn, type Permission,
 } from "@/lib/data/repository";
+import { completeTask } from "@/lib/core/tasks";
+import { wallToLocalDate } from "@/lib/core/tz";
+import { format } from "@/lib/dateUtils";
 import { movedDraft } from "@/lib/draft";
 import { t } from "@/lib/i18n";
 import { applyPending, hide, shift, type Pending } from "@/lib/pending";
@@ -38,7 +42,10 @@ interface CalendarValue {
   save: (ref: EventRef | null, draft: EventDraft, scope: Scope) => Promise<void>;
   remove: (event: AetherEvent, scope: Scope) => void;
   move: (event: AetherEvent, deltaMs: number, scope: Scope) => void;
+  reply: (event: AetherEvent, answer: Reply, scope: "this" | "all") => Promise<void>;
   saveTask: (id: string | null, draft: TaskDraft) => Promise<void>;
+  /** Tick off or reopen. A repeating task moves on to its next date. */
+  toggleTask: (task: AetherTask) => Promise<void>;
   removeTask: (task: AetherTask) => void;
   toast: Toast | null;
   notify: (message: string) => void;
@@ -153,6 +160,24 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     void syncSoon();
   }, [flush, refresh, syncSoon]);
 
+  const reply = useCallback(async (e: AetherEvent, answer: Reply, scope: "this" | "all") => {
+    await flush();
+    await replyTo(e, answer, scope);
+    buzz();
+    refresh();
+    void syncSoon();
+  }, [flush, refresh, syncSoon]);
+
+  const toggleTask = useCallback(async ({ id, ...task }: AetherTask) => {
+    const next = task.completedAt ? { ...task, completedAt: undefined } : completeTask(task);
+    await saveTask(id, next);
+    if (task.completedAt || next.completedAt) return;
+    show(t("taskNext", { date: format(wallToLocalDate(next.due!), "EEE d MMM") }), () => {
+      setToast(null);
+      void saveTask(id, task).catch(() => show(t("saveFailed")));
+    });
+  }, [saveTask, show]);
+
   const removeTask = useCallback((task: AetherTask) => {
     later({
       until: null,
@@ -225,14 +250,20 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     };
   }, [version, permission, settings.language]);
 
-  // Widgets and reminders follow every change, but not every keystroke.
+  const warned = useRef(false);
+  // Widgets, reminders and backups follow every change, but not every keystroke.
   useEffect(() => {
     const timer = setTimeout(() => {
       refreshReminders().catch((e) => console.warn("Reminders", e));
       void refreshWidgets(settings.biometricLock && !settings.widgetsWhenLocked);
+      void runAutoBackup().then((r) => {
+        if (r !== "failed" || warned.current) return;
+        warned.current = true;
+        show(t("autoBackupFailed"));
+      });
     }, 800);
     return () => clearTimeout(timer);
-  }, [version, permission, settings]);
+  }, [version, permission, settings, show]);
 
   const requestPermission = useCallback(async () => {
     const p = await devicePermission(true);
@@ -249,9 +280,9 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       calendars, tasks, version, ops, ready, failed, hasDevice: !!device, permission, requestPermission, refresh, save, remove, move,
-      saveTask, removeTask, toast, notify,
+      reply, saveTask, toggleTask, removeTask, toast, notify,
     }),
-    [calendars, tasks, version, ops, ready, failed, permission, requestPermission, refresh, save, remove, move, saveTask, removeTask, toast, notify],
+    [calendars, tasks, version, ops, ready, failed, permission, requestPermission, refresh, save, remove, move, reply, saveTask, toggleTask, removeTask, toast, notify],
   );
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;
 }

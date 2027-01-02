@@ -16,6 +16,7 @@ analytics, no advertising and no crash reporting.
 | Your phone's calendars, if you allow access | To show and edit them | In your phone's own calendar storage. Aether keeps only the colors you choose for single events. |
 | CalDAV server address, username and password, if you add an account | To sync with that server | On your phone, encrypted |
 | Upcoming reminders | To notify you on time | On your phone. On Android the list is encrypted; on iOS the system keeps it. |
+| Key for automatic backups, if you turn them on (Android) | To encrypt each backup without asking for your passphrase | In secure storage protected by the Android Keystore. The passphrase itself is not kept. |
 | Settings | To remember your choices | On your phone |
 
 Fingerprints and faces are checked by your phone. The app only learns whether
@@ -30,6 +31,13 @@ the check succeeded.
   such as Google or iCloud, that account syncs it. The app has no part in that.
 - Files you export or share go where you send them. `.ics` files are not
   encrypted. Backups are encrypted with your passphrase.
+- Automatic backups (Android) are encrypted and written to the folder you choose.
+  If another app copies that folder elsewhere, such as a cloud app, the encrypted
+  files go there too.
+- If you answer an invitation, the answer is saved in that calendar. Its account
+  or CalDAV server may send it to the organizer.
+- Links, addresses, phone numbers and video calls in an event open in another app,
+  and only when you tap them.
 - On Android, from version 1.0.1, the app can ask GitHub whether there is a newer
   version. It does so only when you tap **Check for updates**, or once a day when
   you open the app if you choose **Automatic**. **Off** turns it off. The request

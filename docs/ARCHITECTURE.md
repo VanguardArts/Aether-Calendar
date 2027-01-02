@@ -33,7 +33,16 @@ that then replaces the old one. If the file cannot be decrypted it is kept under
 another name, never overwritten.
 
 **Backups** use the same cipher with a key derived from the passphrase by scrypt
-(N = 32768, r = 8, p = 1).
+(N = 32768, r = 8, p = 1). Automatic backups (`lib/data/autoBackup.ts`) derive the
+key once and keep it in secure storage, never the passphrase. Each file is read
+back before older ones are removed.
+
+**Repeating tasks** are one task whose due date moves on when it is ticked off.
+The rule's count goes down with it, so the series still ends when it should.
+
+**Requests from other Android apps** (`Incoming.kt`, `components/Incoming.tsx`)
+are untrusted. Only files handed over as `content://` are read, up to 10 MB, and
+nothing is saved before you confirm it.
 
 **Undo.** Deleting and dragging are shown at once but written five seconds
 later, or as soon as the app goes to the background or something else is saved.
@@ -44,7 +53,8 @@ copy, so nothing is lost silently. Properties Aether does not know are kept.
 **Reminders.** On Android one exact alarm is set for the nearest reminder, and
 the list is encrypted. iOS allows 64 pending notifications, so the nearest 60
 are planned. Both are refreshed whenever the app opens, after changes and by a
-background task.
+background task. When the time zone changes, Android recalculates its list without
+starting the app.
 
 **The lock** covers the interface instead of removing it, so a half-written
 event survives. Every error counts as "stay locked".

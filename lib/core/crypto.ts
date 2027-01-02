@@ -80,19 +80,24 @@ export async function createBackup(
   random: RandomBytes,
   onProgress?: (n: number) => void,
 ): Promise<string> {
+  const { salt, key } = await backupKey(passphrase, random, onProgress);
+  return sealBackup(text, salt, key, random);
+}
+
+const BACKUP_AAD = utf8ToBytes("aether-backup-v1");
+
+/** The slow step on its own, so that automatic backups need it only once. */
+export async function backupKey(passphrase: string, random: RandomBytes, onProgress?: (n: number) => void): Promise<{ salt: string; key: Uint8Array }> {
   if (passphrase.length < MIN_PASSPHRASE) throw new Error("Passphrase is too short");
   const salt = random(16);
-  const key = await derive(passphrase, salt, SCRYPT, onProgress);
-  const file: BackupFile = {
-    format: "aether-backup",
-    version: 1,
-    kdf: "scrypt",
-    ...SCRYPT,
-    salt: toBase64(salt),
-    data: seal(text, key, random, utf8ToBytes("aether-backup-v1")),
-  };
+  return { salt: toBase64(salt), key: await derive(passphrase, salt, SCRYPT, onProgress) };
+}
+
+export function sealBackup(text: string, salt: string, key: Uint8Array, random: RandomBytes): string {
+  const file: BackupFile = { format: "aether-backup", version: 1, kdf: "scrypt", ...SCRYPT, salt, data: seal(text, key, random, BACKUP_AAD) };
   return JSON.stringify(file);
 }
+export const openBackupWithKey = (json: string, key: Uint8Array) => open((JSON.parse(json) as BackupFile).data, key, BACKUP_AAD);
 
 export async function openBackup(
   json: string,
@@ -104,5 +109,5 @@ export async function openBackup(
   // The file is untrusted: do not let it ask for gigabytes of memory.
   if (!(f.N <= 2 ** 17 && f.r <= 8 && f.p <= 2)) throw new Error("Unsupported backup settings");
   const key = await derive(passphrase, fromBase64(f.salt), { N: f.N, r: f.r, p: f.p }, onProgress);
-  return open(f.data, key, utf8ToBytes("aether-backup-v1"));
+  return open(f.data, key, BACKUP_AAD);
 }

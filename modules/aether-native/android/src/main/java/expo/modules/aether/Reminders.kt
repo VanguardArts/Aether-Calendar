@@ -19,6 +19,10 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -32,11 +36,51 @@ import javax.crypto.spec.GCMParameterSpec
 class ReminderStore(private val context: Context) {
   private val prefs = context.getSharedPreferences("aether.reminders", Context.MODE_PRIVATE)
 
-  /** `items` is a JSON array of {id, at, title, body, url, until}. */
+  /**
+   * `items` is a JSON array of {id, at, title, body, url, until} plus, for
+   * travellers, either `wall` (rings at that local time wherever you are) or
+   * `start`, `when`, `clock`, `days` and `lang` (the time shown in `body`).
+   */
   @Synchronized
   fun replace(items: String, channel: String, hidden: String) {
     prefs.edit().putString("items", encrypt(items)).putString("channel", channel).putString("hidden", hidden).apply()
     scheduleNext()
+  }
+
+  /** After a flight, "9:00 on the day" means nine o'clock there, and a meeting shows its time there. */
+  @Synchronized
+  fun timeZoneChanged() {
+    val items = load()
+    for (item in items) {
+      if (item.has("wall")) {
+        val at = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(item.getString("wall"))!!.time
+        item.put("until", item.optLong("until", Long.MAX_VALUE / 2) + at - item.getLong("at"))
+        item.put("at", at)
+      } else if (item.has("start")) {
+        val text = whenText(item)
+        item.put("body", item.getString("body").replaceFirst(item.getString("when"), text))
+        item.put("when", text)
+      }
+    }
+    if (items.isNotEmpty()) prefs.edit().putString("items", encrypt(JSONArray(items).toString())).apply()
+    scheduleNext(items)
+  }
+
+  private fun whenText(item: JSONObject): String {
+    val locale = Locale.forLanguageTag(item.getString("lang"))
+    val start = Date(item.getLong("start"))
+    fun day(ms: Long, add: Int) = Calendar.getInstance().run {
+      timeInMillis = ms
+      add(Calendar.DATE, add)
+      get(Calendar.YEAR) * 1000 + get(Calendar.DAY_OF_YEAR)
+    }
+    val words = item.getJSONArray("days")
+    val name = when (day(start.time, 0)) {
+      day(item.getLong("at"), 0) -> words.getString(0)
+      day(item.getLong("at"), 1) -> words.getString(1)
+      else -> SimpleDateFormat("EEE d MMM", locale).format(start)
+    }
+    return "$name, ${SimpleDateFormat(item.getString("clock"), locale).format(start)}"
   }
 
   @Synchronized
@@ -142,6 +186,8 @@ class ReminderStore(private val context: Context) {
 
 class ReminderReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    ReminderStore(context.applicationContext).ring()
+    val store = ReminderStore(context.applicationContext)
+    if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) store.timeZoneChanged()
+    store.ring()
   }
 }

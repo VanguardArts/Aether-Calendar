@@ -24,6 +24,7 @@ const ALL_DAY_HOUR = 9;
 export function planReminders(events: AetherEvent[], tasks: AetherTask[], now: number, max = MAX_REMINDERS): PlannedReminder[] {
   const out: PlannedReminder[] = [];
   for (const e of events) {
+    if (e.reply === "declined") continue;
     const start = Date.parse(e.startDate);
     const base = e.allDay ? new Date(start).setHours(ALL_DAY_HOUR, 0, 0, 0) : start;
     for (const m of new Set(e.reminders)) {

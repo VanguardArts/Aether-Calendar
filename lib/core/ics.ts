@@ -1,7 +1,7 @@
 import ICAL from "ical.js";
 
-import type { Attendee } from "./types";
-import type { EventFields, Override, StoredEvent, StoredTask } from "./store";
+import type { Attendee, Reply } from "./types";
+import type { EventFields, Override, StoreDoc, StoredEvent, StoredTask } from "./store";
 import { shiftWall } from "./series";
 import { deviceTimeZone, fakeFromWall, isValidTimeZone, offsetAt, utcToWall, wallFromFake } from "./tz";
 
@@ -78,20 +78,27 @@ function readReminders(comp: Comp): number[] {
   });
 }
 
-const STATUS: Record<string, Attendee["status"]> = {
-  ACCEPTED: "accepted", DECLINED: "declined", TENTATIVE: "tentative",
-};
+const STATUS: Record<string, Reply> = { ACCEPTED: "accepted", DECLINED: "declined", TENTATIVE: "tentative" };
+const PARTSTAT: Record<Reply, string> = { accepted: "ACCEPTED", declined: "DECLINED", tentative: "TENTATIVE", pending: "NEEDS-ACTION" };
+const statusOf = (p: Prop): Reply => STATUS[String(p.getParameter("partstat")).toUpperCase()] ?? "pending";
+const addressOf = (p: Prop) => String(p.getFirstValue()).replace(/^mailto:/i, "");
 
 function readAttendees(comp: Comp): Attendee[] {
   return comp.getAllProperties("attendee").flatMap((p) => {
-    const email = String(p.getFirstValue()).replace(/^mailto:/i, "");
+    const email = addressOf(p);
     if (!email.includes("@")) return [];
     const name = p.getParameter("cn") as string | undefined;
-    return [{ email, ...(name ? { name } : {}), status: STATUS[String(p.getParameter("partstat")).toUpperCase()] ?? "pending" }];
+    return [{ email, ...(name ? { name } : {}), status: statusOf(p) }];
   });
 }
 
 const text = (c: Comp, name: string) => (c.getFirstPropertyValue(name) as string | null) || undefined;
+const isCancelled = (c: Comp) => text(c, "status")?.toUpperCase() === "CANCELLED";
+
+/** The video call or web page of an event. */
+function readLink(c: Comp): string | undefined {
+  return ["conference", "x-google-conference", "url"].map((n) => String(c.getFirstPropertyValue(n) ?? "")).find((v) => /^https?:\/\/\S+$/i.test(v));
+}
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function readFields(comp: Comp, root: Comp): EventFields | null {
@@ -111,6 +118,8 @@ function readFields(comp: Comp, root: Comp): EventFields | null {
   else end = allDay ? shiftWall(s.wall, 86400000) : s.wall;
   if (end < s.wall || (allDay && end === s.wall)) end = allDay ? shiftWall(s.wall, 86400000) : s.wall;
   const color = text(comp, "x-aether-color");
+  const organizer = comp.getFirstProperty("organizer");
+  const link = readLink(comp);
   return {
     title: text(comp, "summary") ?? "",
     notes: text(comp, "description"),
@@ -122,6 +131,8 @@ function readFields(comp: Comp, root: Comp): EventFields | null {
     reminders: readReminders(comp),
     attendees: readAttendees(comp),
     color: color && HEX.test(color) ? color : null,
+    ...(organizer ? { organizer: addressOf(organizer) } : {}),
+    ...(link ? { link } : {}),
   };
 }
 
@@ -171,7 +182,7 @@ export function parseIcs(source: string, keepRaw = false): { events: ParsedEvent
           const of = readFields(c, root);
           if (!rid || !of) continue;
           const recurrence = inZone(readTime(rid, root), f.timeZone).slice(0, f.allDay ? 10 : 19);
-          if (text(c, "status")?.toUpperCase() === "CANCELLED") exdates.push(recurrence);
+          if (isCancelled(c)) exdates.push(recurrence);
           else overrides.push({ ...of, recurrence });
         }
         events.push({
@@ -182,15 +193,20 @@ export function parseIcs(source: string, keepRaw = false): { events: ParsedEvent
           rdates: readDates(master, "rdate", root, f.timeZone, f.allDay),
           overrides,
           sequence: Number(master.getFirstPropertyValue("sequence") ?? 0) || 0,
+          ...(isCancelled(master) ? { cancelled: true } : {}),
           raw,
         });
       } catch {
         skipped++;
       }
     }
-    for (const [i, c] of root.getAllSubcomponents("vtodo").entries()) {
+    const todos = root.getAllSubcomponents("vtodo");
+    for (const [i, c] of todos.entries()) {
+      // A changed date of a series belongs to that series; it is not a task of its own.
+      if (c.hasProperty("recurrence-id") && todos.some((x) => isSeries(x) && text(x, "uid") === text(c, "uid"))) continue;
       try {
-        const due = c.getFirstProperty("due");
+        const rule = c.getFirstPropertyValue("rrule");
+        const due = dueProp(c);
         const done = c.getFirstProperty("completed");
         const p = Number(c.getFirstPropertyValue("priority") ?? 0);
         const finished = text(c, "status")?.toUpperCase() === "COMPLETED";
@@ -200,6 +216,7 @@ export function parseIcs(source: string, keepRaw = false): { events: ParsedEvent
           title: text(c, "summary") ?? "",
           notes: text(c, "description"),
           due: d ? (d.wall.includes("T") ? utcToWall(instant(d), deviceTimeZone()) : d.wall) : undefined,
+          ...(d && rule ? { rrule: rule.toString(), exdates: readDates(c, "exdate", root, deviceTimeZone(), !d.wall.includes("T")) } : {}),
           completedAt: done
             ? new Date(instant(readTime(done, root))).toISOString()
             : finished ? new Date(0).toISOString() : undefined,
@@ -212,6 +229,33 @@ export function parseIcs(source: string, keepRaw = false): { events: ParsedEvent
     }
   }
   return { events, tasks, skipped };
+}
+
+const isSeries = (c: Comp) => !c.hasProperty("recurrence-id");
+/** A repeating task without a due date counts from its start. */
+const dueProp = (c: Comp) => c.getFirstProperty("due") ?? (c.hasProperty("rrule") ? c.getFirstProperty("dtstart") : null);
+
+/**
+ * Versions before 1.1.0 left out that a synced task repeats or that an event
+ * was called off. Both are still in the copy of what the server sent.
+ */
+export function upgradeDoc(doc: StoreDoc): StoreDoc {
+  const read = <T extends { raw?: string }, R>(x: T, pick: (p: ReturnType<typeof parseIcs>) => R | undefined): T => {
+    try {
+      return { ...x, ...pick(parseIcs(x.raw!)) };
+    } catch {
+      return x;
+    }
+  };
+  return {
+    ...doc,
+    events: doc.events.map((e) =>
+      e.raw && e.cancelled === undefined && /^STATUS:CANCELLED/im.test(e.raw) ? read(e, (p) => ({ cancelled: !!p.events[0]?.cancelled })) : e),
+    tasks: doc.tasks.map((t) =>
+      t.raw && t.rrule === undefined && /^RRULE/im.test(t.raw.replace(/BEGIN:VTIMEZONE[\s\S]*?END:VTIMEZONE/g, ""))
+        ? read(t, (p) => ({ rrule: p.tasks[0]?.rrule ?? null, exdates: p.tasks[0]?.exdates }))
+        : t),
+  };
 }
 
 // ---- Writing ---------------------------------------------------------------
@@ -323,18 +367,19 @@ function writeFields(c: Comp, f: EventFields, root: Comp, organizer?: string) {
     }
   }
   if (!same(old?.attendees ?? [], f.attendees)) {
-    const kept = new Map(c.getAllProperties("attendee").map((p) => [String(p.getFirstValue()).replace(/^mailto:/i, "").toLowerCase(), p]));
+    const kept = new Map(c.getAllProperties("attendee").map((p) => [addressOf(p).toLowerCase(), p]));
     c.removeAllProperties("attendee");
     for (const a of f.attendees) {
       const existing = kept.get(a.email.toLowerCase());
       if (existing) {
+        if (a.status && a.status !== statusOf(existing)) existing.setParameter("partstat", PARTSTAT[a.status]);
         c.addProperty(existing);
         continue;
       }
       const p = new ICAL.Property("attendee");
       p.setValue(`mailto:${a.email}`);
       if (a.name) p.setParameter("cn", a.name);
-      p.setParameter("partstat", "NEEDS-ACTION");
+      p.setParameter("partstat", PARTSTAT[a.status ?? "pending"]);
       p.setParameter("rsvp", "TRUE");
       c.addProperty(p);
     }
@@ -393,8 +438,9 @@ function writeEvent(root: Comp, e: StoredEvent, organizer?: string) {
   for (const o of e.overrides) {
     let c = existing.get(o.recurrence);
     if (!c) {
-      c = new ICAL.Component("vevent");
-      c.addPropertyWithValue("uid", e.uid);
+      // Start from the series, so that the organizer and the guests' answers come along.
+      c = new ICAL.Component(JSON.parse(JSON.stringify(master.toJSON())) as never);
+      for (const name of ["rrule", "rdate", "exdate"]) c.removeAllProperties(name);
       root.addSubcomponent(c);
       setTime(c, "recurrence-id", o.recurrence, e.timeZone);
     }
@@ -403,8 +449,35 @@ function writeEvent(root: Comp, e: StoredEvent, organizer?: string) {
   }
 }
 
+function writeDue(c: Comp, t: StoredTask, root: Comp) {
+  const before = dueProp(c);
+  const fromStart = before?.name === "dtstart";
+  const old = before && readTime(before, root);
+  const tz = t.due?.includes("T") ? deviceTimeZone() : null;
+  const wasDue = old && (old.wall.includes("T") ? utcToWall(instant(old), deviceTimeZone()) : old.wall);
+  if (t.due !== wasDue) {
+    const start = fromStart ? null : c.getFirstProperty("dtstart");
+    c.removeAllProperties("dtstart");
+    if (fromStart && t.due) setTime(c, "dtstart", t.due, tz);
+    else if (t.due) setTime(c, "due", t.due, tz);
+    else c.removeAllProperties("due");
+    // The start keeps its distance, or the series would begin in the past.
+    if (start && old && t.due && old.wall.includes("T") === t.due.includes("T")) {
+      const s = readTime(start, root);
+      if (s.wall.includes("T") === t.due.includes("T")) {
+        const gap = s.wall.includes("T") ? instant(s) - instant(old) : fakeFromWall(s.wall) - fakeFromWall(old.wall);
+        setTime(c, "dtstart", shiftWall(t.due, gap), tz);
+      }
+    }
+  }
+  c.removeAllProperties("rrule");
+  if (t.rrule) c.addPropertyWithValue("rrule", ICAL.Recur.fromString(t.rrule));
+  else c.removeAllProperties("exdate");
+}
+
 function writeTask(root: Comp, t: StoredTask) {
-  let c = root.getAllSubcomponents("vtodo").find((x) => text(x, "uid") === t.uid);
+  const same = root.getAllSubcomponents("vtodo").filter((x) => text(x, "uid") === t.uid);
+  let c = same.find(isSeries) ?? same[0];
   if (!c) {
     c = new ICAL.Component("vtodo");
     c.addPropertyWithValue("uid", t.uid);
@@ -412,8 +485,7 @@ function writeTask(root: Comp, t: StoredTask) {
   }
   setText(c, "summary", t.title);
   setText(c, "description", t.notes);
-  if (t.due) setTime(c, "due", t.due, t.due.includes("T") ? deviceTimeZone() : null);
-  else c.removeAllProperties("due");
+  writeDue(c, t, root);
   c.updatePropertyWithValue("priority", [0, 9, 5, 1][t.priority]);
   c.updatePropertyWithValue("status", t.completedAt ? "COMPLETED" : "NEEDS-ACTION");
   c.removeAllProperties("completed");

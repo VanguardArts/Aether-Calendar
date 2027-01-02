@@ -2,7 +2,7 @@
   "expo": {
     "name": "Aether Calendar",
     "slug": "aether-calendar",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "aethercalendar",
@@ -20,7 +20,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.aethercalendar.app",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "supportsTablet": true,
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -50,12 +50,42 @@
     },
     "android": {
       "package": "com.aethercalendar.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#0A0C16"
       },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": [
+            { "scheme": "content", "mimeType": "text/calendar" },
+            { "scheme": "content", "mimeType": "application/ics" }
+          ]
+        },
+        {
+          "action": "SEND",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "text/calendar" }, { "mimeType": "application/ics" }]
+        },
+        {
+          "action": "INSERT",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "vnd.android.cursor.dir/event" }]
+        },
+        {
+          "action": "EDIT",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "vnd.android.cursor.dir/event" }]
+        },
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT"],
+          "data": [{ "scheme": "content", "host": "com.android.calendar", "mimeType": "time/epoch" }]
+        }
+      ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

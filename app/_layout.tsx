@@ -14,6 +14,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { Incoming } from "@/components/Incoming";
 import { LockGate } from "@/components/LockGate";
 import { ToastBar } from "@/components/ToastBar";
 import { UpdateCheck } from "@/components/UpdateCheck";
@@ -28,6 +29,7 @@ function RootLayoutNav() {
   return (
     <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="details" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen
         name="event"
         options={{ presentation: "modal", headerShown: false, gestureEnabled: false }}
@@ -66,6 +68,7 @@ export default function RootLayout() {
                     <RootLayoutNav />
                     <ToastBar />
                     <UpdateCheck />
+                    <Incoming />
                   </CalendarProvider>
                 </LockGate>
               </SettingsProvider>

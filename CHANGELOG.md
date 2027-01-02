@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.1.0 (2027-01-02)
+
+### Added
+
+- Repeating tasks. Ticking one off moves it to its next date, with undo.
+- A details page for events. Links, email addresses, phone numbers, places and
+  video calls can be tapped.
+- Answers to invitations: yes, maybe or no, for one event or the whole series.
+  Declined events are crossed out and get no reminder. iOS shows your answer but
+  does not let apps change it.
+- Automatic encrypted backups to a folder you choose (Android).
+- Aether opens `.ics` files and accepts new events from other apps (Android).
+
+### Fixed
+
+- Ticking off a repeating CalDAV task completed the whole series on the server.
+- Cancelled events from CalDAV and imported files were still shown.
+- Changing one event of a CalDAV series could lose the guests' answers.
+- After a change of time zone, reminders for tasks and all-day events rang at the
+  old zone's time until the app was opened (Android).
+- Large calendars open and search several times faster.
+- Buttons in the backup and CalDAV account forms needed two taps while the
+  keyboard was open.
+
+### Security
+
+- A CalDAV server could redirect Aether, with your password, to another owner's
+  site under shared endings such as `.co.uk` or `.github.io`. It no longer can.
+
 ## 1.0.1 (2026-12-31)
 
 ### Added

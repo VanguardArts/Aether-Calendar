@@ -67,6 +67,7 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ paddingTop: topInset + 8, paddingHorizontal: 18, paddingBottom: bottomInset + 110, width: "100%", maxWidth: 680, alignSelf: "center" }}
     >

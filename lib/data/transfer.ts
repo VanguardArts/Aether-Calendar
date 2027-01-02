@@ -5,7 +5,12 @@ import type { EventDraft } from "../core/types";
 import { loadStore, newId, randomBytes, updateStore } from "./privateStore";
 
 export type Parsed = { events: ParsedEvent[]; tasks: ParsedTask[]; skipped: number };
-export const readIcs = (text: string): Parsed => parseIcs(text);
+/** Called-off events are not worth importing. */
+export function readIcs(text: string): Parsed {
+  const p = parseIcs(text);
+  const events = p.events.filter((e) => !e.cancelled);
+  return { ...p, events, skipped: p.skipped + p.events.length - events.length };
+}
 
 /** Adds what is not already in the calendar. Returns how many were added. */
 export async function importIcs(p: Parsed, calendarId: string): Promise<{ added: number; skipped: number }> {
@@ -40,7 +45,12 @@ const ownOnly = (d: StoreDoc): StoreDoc => {
   const keep = (x: { calendarId: string }) => own.has(x.calendarId);
   return { ...d, calendars: d.calendars.filter((c) => own.has(c.id)), events: d.events.filter(keep), tasks: d.tasks.filter(keep), tombstones: [], accounts: [] };
 };
-export const makeBackup = async (passphrase: string) => createBackup(JSON.stringify(ownOnly(await loadStore())), passphrase, randomBytes);
+/** What a backup holds: everything that is only on this phone. */
+export async function backupText(): Promise<{ text: string; empty: boolean }> {
+  const own = ownOnly(await loadStore());
+  return { text: JSON.stringify(own), empty: !own.events.length && !own.tasks.length };
+}
+export const makeBackup = async (passphrase: string) => createBackup((await backupText()).text, passphrase, randomBytes);
 export async function restoreBackup(file: string, passphrase: string) {
   const backup = parseDoc(await openBackup(file, passphrase));
   await updateStore((doc) => mergeBackup(doc, backup));

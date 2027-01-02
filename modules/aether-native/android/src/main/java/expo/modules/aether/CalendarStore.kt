@@ -76,6 +76,7 @@ class CalendarStore(context: Context) {
         Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.TITLE, Instances.DESCRIPTION, Instances.EVENT_LOCATION,
         Instances.ALL_DAY, Instances.CALENDAR_ID, Instances.RRULE, Instances.RDATE, Instances.EVENT_TIMEZONE,
         Instances.ORIGINAL_ID, Instances.ORIGINAL_INSTANCE_TIME, Instances.EVENT_COLOR, Instances.CALENDAR_ACCESS_LEVEL,
+        Instances.SELF_ATTENDEE_STATUS, Instances.ORGANIZER, Instances.OWNER_ACCOUNT,
       ),
       where, args, "${Instances.BEGIN} ASC",
     ) { c ->
@@ -95,6 +96,9 @@ class CalendarStore(context: Context) {
         "originalTime" to if (c.isNull(12)) null else c.getLong(12).toDouble(),
         "color" to if (c.isNull(13)) null else hex(c.getInt(13)),
         "writable" to (c.getInt(14) >= Calendars.CAL_ACCESS_CONTRIBUTOR),
+        // Only for events that somebody else organizes.
+        "reply" to if (c.getInt(15) == 0 || c.getString(16).equals(c.getString(17), ignoreCase = true)) null else status(c.getInt(15)),
+        "canReply" to (c.getInt(14) >= Calendars.CAL_ACCESS_RESPOND),
       )
     }
     val reminders = reminders(rows.map { it["id"] as String }.distinct())
@@ -204,6 +208,35 @@ class CalendarStore(context: Context) {
     val id = ContentUris.parseId(resolver.insert(exception(seriesId), values) ?: error("The calendar did not accept the change"))
     writeExtras(id, e)
     return id
+  }
+
+  /** Answer an invitation: for one occurrence, or for the whole event without `instance`. */
+  fun respond(id: Long, instance: Long?, reply: String) {
+    val status = when (reply) {
+      "accepted" -> Attendees.ATTENDEE_STATUS_ACCEPTED
+      "declined" -> Attendees.ATTENDEE_STATUS_DECLINED
+      "tentative" -> Attendees.ATTENDEE_STATUS_TENTATIVE
+      else -> error("Unknown answer")
+    }
+    if (instance != null) {
+      prepareForExceptions(id)
+      val values = ContentValues().apply {
+        put(Events.ORIGINAL_INSTANCE_TIME, instance)
+        put(Events.SELF_ATTENDEE_STATUS, status)
+        put(Events.STATUS, Events.STATUS_CONFIRMED)
+      }
+      checkNotNull(resolver.insert(exception(id), values)) { "The calendar did not accept the answer" }
+      return
+    }
+    val owner = query(event(id), arrayOf(Events.OWNER_ACCOUNT), null, null, null) { it.getString(0) }.firstOrNull()
+    val own = guests(id).firstOrNull { (it["email"] as String?).equals(owner, ignoreCase = true) } ?: error("You are not among the guests")
+    val values = ContentValues().apply {
+      put(Attendees.EVENT_ID, id)
+      put(Attendees.ATTENDEE_EMAIL, own["email"] as String)
+      put(Attendees.ATTENDEE_STATUS, status)
+    }
+    val row = ContentUris.withAppendedId(Attendees.CONTENT_URI, (own["row"] as Double).toLong())
+    check(resolver.update(row, values, null, null) == 1) { "The calendar did not accept the answer" }
   }
 
   fun cancelInstance(seriesId: Long, instance: Long) {
@@ -327,12 +360,7 @@ class CalendarStore(context: Context) {
       "row" to c.getLong(0).toDouble(),
       "email" to c.getString(1),
       "name" to c.getString(2),
-      "status" to when (c.getInt(3)) {
-        Attendees.ATTENDEE_STATUS_ACCEPTED -> "accepted"
-        Attendees.ATTENDEE_STATUS_DECLINED -> "declined"
-        Attendees.ATTENDEE_STATUS_TENTATIVE -> "tentative"
-        else -> "pending"
-      },
+      "status" to status(c.getInt(3)),
       "organizer" to (c.getInt(4) == Attendees.RELATIONSHIP_ORGANIZER),
     )
   }
@@ -343,6 +371,13 @@ class CalendarStore(context: Context) {
     } ?: emptyList()
 
   companion object {
+    private fun status(value: Int) = when (value) {
+      Attendees.ATTENDEE_STATUS_ACCEPTED -> "accepted"
+      Attendees.ATTENDEE_STATUS_DECLINED -> "declined"
+      Attendees.ATTENDEE_STATUS_TENTATIVE -> "tentative"
+      else -> "pending"
+    }
+
     private fun event(id: Long) = ContentUris.withAppendedId(Events.CONTENT_URI, id)
     private fun exception(id: Long) = ContentUris.withAppendedId(Events.CONTENT_EXCEPTION_URI, id)
     private fun hex(color: Int) = String.format("#%06X", color and 0xFFFFFF)

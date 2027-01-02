@@ -1,10 +1,13 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import { Button, Field, Hint, Row, Section, Sheet, useAsk } from "@/components/ui";
+import { useImport } from "@/components/useImport";
 import { useCalendar } from "@/context/CalendarContext";
 import { MIN_PASSPHRASE } from "@/lib/core/crypto";
 import { localDay } from "@/lib/core/tz";
-import { importIcs, makeBackup, privateIcs, readIcs, restoreBackup, type Parsed } from "@/lib/data/transfer";
+import { canAutoBackup, pickBackupFolder, readAutoBackup, runAutoBackup, startAutoBackup, stopAutoBackup, type AutoBackup } from "@/lib/data/autoBackup";
+import { makeBackup, privateIcs, readIcs, restoreBackup, type Parsed } from "@/lib/data/transfer";
+import { format } from "@/lib/dateUtils";
 import { pickText, shareFile } from "@/lib/files";
 import { useT } from "@/lib/i18n";
 
@@ -13,9 +16,13 @@ const breathe = () => new Promise((r) => setTimeout(r, 50));
 
 export function DataSection() {
   const t = useT();
-  const { calendars, refresh, notify } = useCalendar();
+  const { refresh, notify, version } = useCalendar();
+  const { importAll, dialog: importDialog } = useImport();
   const { ask, dialog } = useAsk();
-  const [mode, setMode] = useState<"backup" | "restore" | null>(null);
+  const [mode, setMode] = useState<"backup" | "restore" | "auto" | null>(null);
+  const [auto, setAuto] = useState<AutoBackup | null>(null);
+  const reload = () => readAutoBackup().then(setAuto);
+  useEffect(() => void reload(), [version]);
   const [file, setFile] = useState("");
   const [first, setFirst] = useState("");
   const [second, setSecond] = useState("");
@@ -41,20 +48,7 @@ export function DataSection() {
       console.warn("Import failed", e);
       return notify(t("importFailed"));
     }
-    const targets = calendars.filter((c) => c.kind !== "device" && c.allowsModifications);
-    const id = await ask({
-      title: t("importTo", { n: parsed.events.length + parsed.tasks.length }),
-      options: targets.map((c) => ({ label: c.title, value: c.id })),
-    });
-    if (!id) return;
-    try {
-      const r = await importIcs(parsed, id);
-      refresh();
-      notify(t("imported", { n: r.added, s: r.skipped }));
-    } catch (e) {
-      console.warn("Import failed", e);
-      notify(t("saveFailed"));
-    }
+    await importAll(parsed);
   };
 
   const doExport = async () => {
@@ -69,12 +63,19 @@ export function DataSection() {
   };
 
   const run = async () => {
-    if (mode === "backup" && first !== second) return setError(t("passphraseMismatch"));
+    if (mode !== "restore" && first !== second) return setError(t("passphraseMismatch"));
     setBusy(true);
     setError(null);
     await breathe();
     try {
-      if (mode === "backup") {
+      if (mode === "auto") {
+        const place = await pickBackupFolder();
+        if (!place) return;
+        const saved = await startAutoBackup(first, place);
+        close();
+        notify(t(saved ? "autoBackupSaved" : "autoBackupFailed"));
+        await reload();
+      } else if (mode === "backup") {
         const text = await makeBackup(first);
         close();
         await shareFile(`aether-${localDay(new Date())}.aetherbackup`, text, "application/octet-stream");
@@ -86,11 +87,30 @@ export function DataSection() {
       }
     } catch (e) {
       console.warn(mode, "failed", e);
-      setError(t(mode === "backup" ? "saveFailed" : "restoreFailed"));
+      setError(t(mode === "restore" ? "restoreFailed" : "saveFailed"));
     } finally {
       setBusy(false);
     }
   };
+
+  const manageAuto = async () => {
+    if (!auto) return setMode("auto");
+    const what = await ask({
+      title: t("autoBackup"),
+      message: t("autoBackupFolder", { folder: auto.folder }),
+      options: [
+        { label: t("backupNow"), value: "now" }, { label: t("autoBackupChange"), value: "change" },
+        { label: t("turnOff"), value: "off", destructive: true },
+      ],
+    });
+    if (what === "change") return setMode("auto");
+    if (what === "off") await stopAutoBackup();
+    if (what === "now") notify(t((await runAutoBackup(true)) === "saved" ? "autoBackupSaved" : "autoBackupFailed"));
+    await reload();
+  };
+  const autoSub = !auto ? t("autoBackupSub")
+    : auto.failed ? t("autoBackupFailed")
+    : auto.lastAt ? t("autoBackupLast", { time: format(new Date(auto.lastAt), "d MMM HH:mm") }) : undefined;
 
   const startRestore = async () => {
     const text = await pickText().catch(() => null);
@@ -104,23 +124,26 @@ export function DataSection() {
       <Row first label={t("importIcs")} onPress={() => void doImport()} />
       <Row label={t("exportIcs")} onPress={() => void doExport()} />
       <Row label={t("backup")} sub={t("backupScope")} onPress={() => setMode("backup")} />
+      {canAutoBackup ? <Row danger={auto?.failed} label={t("autoBackup")} sub={autoSub} value={t(auto ? "on" : "updatesOff")} onPress={() => void manageAuto()} /> : null}
       <Row label={t("restore")} onPress={() => void startRestore()} />
-      <Sheet visible={!!mode} title={mode === "restore" ? t("restore") : t("backup")} onClose={close} action={{ label: t("cancel"), onPress: close }}>
+      <Sheet visible={!!mode} title={t(mode === "restore" ? "restore" : mode === "auto" ? "autoBackup" : "backup")} onClose={close} action={{ label: t("cancel"), onPress: close }}>
         <Field label={t("passphrase")} value={first} onChangeText={setFirst} secureTextEntry autoCapitalize="none" autoFocus />
-        {mode === "backup" ? (
+        {mode === "backup" || mode === "auto" ? (
           <>
             <Field label={t("passphraseRepeat")} value={second} onChangeText={setSecond} secureTextEntry autoCapitalize="none" />
             <Hint>{t("passphraseSub")}</Hint>
+            {mode === "auto" ? <Hint>{t("autoBackupHow")}</Hint> : null}
           </>
         ) : null}
         {error ? <Hint error>{error}</Hint> : null}
         <Button
-          label={busy ? t("working") : mode === "restore" ? t("restore") : t("backup")}
-          disabled={busy || (mode === "backup" ? first.length < MIN_PASSPHRASE : !first)}
+          label={busy ? t("working") : t(mode === "restore" ? "restore" : mode === "auto" ? "chooseFolder" : "backup")}
+          disabled={busy || (mode !== "restore" ? first.length < MIN_PASSPHRASE : !first)}
           onPress={() => void run()}
         />
       </Sheet>
       {dialog}
+      {importDialog}
     </Section>
   );
 }
