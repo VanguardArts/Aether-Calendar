@@ -11,8 +11,13 @@ committed or uploaded to GitHub.
 
    ```bash
    pnpm exec expo prebuild --platform android --clean
-   cd android && ./gradlew :app:assembleRelease
+   cd android
+   export CCC_OVERRIDE_OPTIONS="+-ffile-prefix-map=$HOME=/build"
+   ./gradlew :app:assembleRelease
    ```
+
+   The `export` keeps the path of your home folder, and so your user name, out of
+   the compiled code. The signing script refuses a build that contains it.
 
    With an emulator running, `scripts/launch-test.sh` checks that it starts.
 
