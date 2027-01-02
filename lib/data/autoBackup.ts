@@ -18,7 +18,6 @@ import { backupText } from "./transfer";
 export interface AutoBackup {
   uri: string;
   folder: string;
-  salt: string;
   /** When a backup was last written, and a fingerprint of what was in it. */
   lastAt?: number;
   lastPrint?: string;
@@ -57,27 +56,33 @@ export async function pickBackupFolder(): Promise<{ uri: string; folder: string 
   }
 }
 
-export async function startAutoBackup(passphrase: string, place: { uri: string; folder: string }): Promise<boolean> {
-  const { salt, key } = await backupKey(passphrase, randomBytes);
-  await SecureStore.setItemAsync(KEY, bytesToHex(key), OPTIONS);
-  await write({ ...place, salt });
-  return (await runAutoBackup(true)) === "saved";
+/** One at a time: a backup that is being written must not bring back settings that have just changed. */
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(job: () => Promise<T>): Promise<T> {
+  const p = queue.then(job);
+  queue = p.catch(() => undefined);
+  return p;
 }
 
-export async function stopAutoBackup(): Promise<void> {
-  await AsyncStorage.removeItem(STATE);
-  await SecureStore.deleteItemAsync(KEY, OPTIONS);
-}
+export const startAutoBackup = (passphrase: string, place: { uri: string; folder: string }): Promise<boolean> =>
+  inTurn(async () => {
+    const { salt, key } = await backupKey(passphrase, randomBytes);
+    // Kept together: with another salt, the passphrase would not open the backups.
+    await SecureStore.setItemAsync(KEY, `${salt}:${bytesToHex(key)}`, OPTIONS);
+    await write(place);
+    return (await run(true)) === "saved";
+  });
 
-type Result = "saved" | "nothing" | "failed";
-let running: Promise<Result> | null = null;
+export const stopAutoBackup = (): Promise<void> =>
+  inTurn(async () => {
+    await AsyncStorage.removeItem(STATE);
+    await SecureStore.deleteItemAsync(KEY, OPTIONS);
+  });
+
 /** Safe to call often. */
-export function runAutoBackup(force = false): Promise<Result> {
-  running ??= run(force).finally(() => (running = null));
-  return running;
-}
+export const runAutoBackup = (force = false) => inTurn(() => run(force));
 
-async function run(force: boolean): Promise<Result> {
+async function run(force: boolean): Promise<"saved" | "nothing" | "failed"> {
   const s = await readAutoBackup();
   if (!s) return "nothing";
   const now = Date.now();
@@ -85,7 +90,8 @@ async function run(force: boolean): Promise<Result> {
   try {
     const stored = await SecureStore.getItemAsync(KEY, OPTIONS);
     if (!stored) throw new Error("The key is missing");
-    const key = hexToBytes(stored);
+    const [salt, hex] = stored.split(":");
+    const key = hexToBytes(hex);
     const { text, empty } = await backupText();
     const folder = new Directory(s.uri);
     const ours = () => folder.list().filter((f): f is File => f instanceof File && OURS.test(f.name));
@@ -97,7 +103,7 @@ async function run(force: boolean): Promise<Result> {
     }
     const name = `aether-auto-${localDateToWall(new Date(now)).replace("T", "-").replace(/:/g, "")}.aetherbackup`;
     const file = folder.createFile(name, "application/octet-stream");
-    file.write(sealBackup(text, s.salt, key, randomBytes));
+    file.write(sealBackup(text, salt, key, randomBytes));
     // A backup that cannot be read back is worse than none.
     if (openBackupWithKey(await file.text(), key) !== text) throw new Error("The backup is damaged");
     // The names sort by date. Only files made here are ever removed.
