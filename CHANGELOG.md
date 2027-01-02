@@ -21,6 +21,8 @@
 - After a change of time zone, reminders for tasks and all-day events rang at the
   old zone's time until the app was opened (Android).
 - Large calendars open and search several times faster.
+- Buttons in the backup and CalDAV account forms needed two taps while the
+  keyboard was open.
 
 ### Security
 
