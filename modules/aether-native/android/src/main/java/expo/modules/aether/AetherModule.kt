@@ -47,7 +47,7 @@ class AetherModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("AetherNative")
-    Events("onCalendarChange")
+    Events("onCalendarChange", "onIncoming")
 
     AsyncFunction("getCalendarPermission") { promise: Promise ->
       Permissions.getPermissionsWithPermissionsManager(appContext.permissions, promise, *calendar)
@@ -85,6 +85,15 @@ class AetherModule : Module() {
     AsyncFunction("setReminders") { items: String, channel: String, hidden: String ->
       ReminderStore(context).replace(items, channel, hidden)
     }
+    AsyncFunction("respond") { id: String, instance: Double?, status: String -> store.respond(id.toLong(), instance?.toLong(), status) }
+
+    OnNewIntent { intent ->
+      // Keep it, because Android goes on returning the one the app was started with.
+      appContext.currentActivity?.intent = intent
+      if (Incoming.concerns(intent)) sendEvent("onIncoming", emptyMap<String, Any>())
+    }
+    AsyncFunction("takeIncoming") { Incoming.take(context, appContext.currentActivity?.intent) }
+
     AsyncFunction("getTimeZones") { TimeZone.getAvailableIDs().toList() }
 
     OnStartObserving {

@@ -98,7 +98,7 @@ export function MonthView({ month, events, weekStartsOn, selectedDay, onSelectDa
                     }]}
                   >
                     <View style={[styles.barBody, { backgroundColor: withAlpha(item.color, from === to && !item.allDay ? "2E" : "66"), borderLeftColor: item.color }]}>
-                      <Text numberOfLines={1} ellipsizeMode="clip" style={[styles.barText, { color: colors.foreground }]}>{item.title || t("noTitle")}</Text>
+                      <Text numberOfLines={1} ellipsizeMode="clip" style={[styles.barText, { color: colors.foreground }, item.reply === "declined" && styles.declined]}>{item.title || t("noTitle")}</Text>
                     </View>
                   </View>
                 ))}
@@ -112,6 +112,7 @@ export function MonthView({ month, events, weekStartsOn, selectedDay, onSelectDa
 }
 
 const styles = StyleSheet.create({
+  declined: { textDecorationLine: "line-through", opacity: 0.6 },
   weekHeader: { flexDirection: "row", paddingVertical: 6 },
   weekLabel: { flex: 1, textAlign: "center", fontFamily: "Inter_600SemiBold", fontSize: 11 },
   week: { flex: 1, flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth },

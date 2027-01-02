@@ -160,6 +160,60 @@ class CalendarStoreTest {
   @Suppress("UNCHECKED_CAST")
   private fun guests(id: Long) = (store.series(id)!!["guests"] as List<Map<String, Any?>>).filter { it["organizer"] != true }
 
+  /** As a sync account would store it: organized by someone else, with "Aether", the owner, invited. */
+  private fun invited(rrule: String? = null): Long {
+    val uri = CalendarContract.Events.CONTENT_URI.buildUpon()
+      .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+      .appendQueryParameter(Calendars.ACCOUNT_NAME, "Aether")
+      .appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL).build()
+    val id = ContentUris.parseId(context.contentResolver.insert(uri, ContentValues().apply {
+      put(CalendarContract.Events.CALENDAR_ID, calendar)
+      put(CalendarContract.Events.TITLE, "Review")
+      put(CalendarContract.Events._SYNC_ID, "invited-$calendar")
+      put(CalendarContract.Events.ORGANIZER, "boss@example.com")
+      put(CalendarContract.Events.HAS_ATTENDEE_DATA, 1)
+      put(CalendarContract.Events.EVENT_TIMEZONE, zone)
+      put(CalendarContract.Events.DTSTART, at("2027-01-04 09:00"))
+      if (rrule == null) put(CalendarContract.Events.DTEND, at("2027-01-04 10:00"))
+      else { put(CalendarContract.Events.RRULE, rrule); put(CalendarContract.Events.DURATION, "P3600S") }
+    })!!)
+    for ((email, status) in listOf("aether" to CalendarContract.Attendees.ATTENDEE_STATUS_INVITED, "ann@example.com" to CalendarContract.Attendees.ATTENDEE_STATUS_ACCEPTED)) {
+      context.contentResolver.insert(CalendarContract.Attendees.CONTENT_URI, ContentValues().apply {
+        put(CalendarContract.Attendees.EVENT_ID, id)
+        put(CalendarContract.Attendees.ATTENDEE_EMAIL, email)
+        put(CalendarContract.Attendees.ATTENDEE_RELATIONSHIP, CalendarContract.Attendees.RELATIONSHIP_ATTENDEE)
+        put(CalendarContract.Attendees.ATTENDEE_STATUS, status)
+      })
+    }
+    return id
+  }
+
+  @Test fun answersAnInvitation() {
+    val id = invited()
+    assertEquals("pending", all().single()["reply"])
+    for (answer in listOf("accepted", "declined", "tentative")) {
+      store.respond(id, null, answer)
+      assertEquals(answer, all().single()["reply"])
+    }
+    assertEquals("accepted", guests(id).single { it["email"] == "ann@example.com" }["status"])
+  }
+
+  @Test fun answersForOneOccurrence() {
+    val id = invited("FREQ=DAILY;COUNT=3")
+    val second = begins()[1]
+    store.respond(id, second, "declined")
+    assertEquals(3, all().size)
+    assertEquals(listOf("pending", "declined", "pending"), all().map { it["reply"] })
+    // And again, now that this occurrence has a row of its own.
+    store.respond((all()[1]["id"] as String).toLong(), null, "accepted")
+    assertEquals(listOf("pending", "accepted", "pending"), all().map { it["reply"] })
+  }
+
+  @Test fun asksNoAnswerForYourOwnEvents() {
+    store.insert(calendar, input(guests = listOf(Guest("a@example.com", "Ann"))))
+    assertNull(all().single()["reply"])
+  }
+
   @Test fun readsDurations() {
     assertEquals(3_600_000L, CalendarStore.durationMs("P3600S"))
     assertEquals(5_400_000L, CalendarStore.durationMs("PT1H30M"))

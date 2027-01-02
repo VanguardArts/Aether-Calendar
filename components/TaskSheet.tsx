@@ -3,9 +3,11 @@ import { View } from "react-native";
 
 import { Chip } from "@/components/common";
 import { DateTimePickerSheet } from "@/components/DateTimePickerSheet";
+import { RepeatPicker } from "@/components/RepeatPicker";
 import { Button, Field, Hint, Label, Row, Sheet, Toggle } from "@/components/ui";
 import { useCalendar } from "@/context/CalendarContext";
 import { useSettings } from "@/context/SettingsContext";
+import { shiftRule } from "@/lib/core/series";
 import type { AetherTask, TaskDraft } from "@/lib/core/types";
 import { localDateToWall, localDay, wallToLocalDate } from "@/lib/core/tz";
 import { format, formatTime, nextHour } from "@/lib/dateUtils";
@@ -37,6 +39,8 @@ export function TaskSheet({ visible, task, onClose }: { visible: boolean; task: 
     setError(null);
     setD((x) => ({ ...x, ...p }));
   };
+  /** A weekly task moved from Monday to Tuesday repeats on Tuesdays from then on. */
+  const setDue = (due: string) => set({ due, rrule: d.rrule && d.due ? shiftRule(d.rrule, d.due, due) : d.rrule });
   const timed = !!d.due?.includes("T");
   const save = async () => {
     if (!d.title.trim()) return setError(t("titleRequired"));
@@ -61,7 +65,9 @@ export function TaskSheet({ visible, task, onClose }: { visible: boolean; task: 
             <Row label={t("dueTime")}>
               <Toggle label={t("dueTime")} value={timed} onChange={(v) => set({ due: v ? `${d.due!.slice(0, 10)}T${localDateToWall(nextHour(new Date())).slice(11)}` : d.due!.slice(0, 10) })} />
             </Row>
-            <Row label={t("noDue")} onPress={() => set({ due: undefined })} />
+            <Row label={t("noDue")} onPress={() => set({ due: undefined, rrule: null })} />
+            <Label>{t("repeat")}</Label>
+            <RepeatPicker value={d.rrule ?? null} start={d.due} timeZone={null} onChange={(rrule) => set({ rrule })} />
           </>
         ) : null}
         <Label>{t("priority")}</Label>
@@ -85,7 +91,7 @@ export function TaskSheet({ visible, task, onClose }: { visible: boolean; task: 
         timeFormat={timeFormat}
         weekStartsOn={weekStartsOn}
         title={t("due")}
-        onChange={(x) => set({ due: timed ? localDateToWall(x) : localDay(x) })}
+        onChange={(x) => setDue(timed ? localDateToWall(x) : localDay(x))}
         onClose={() => setPicking(false)}
       />
     </>

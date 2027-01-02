@@ -18,15 +18,14 @@ import { useColors } from "@/hooks/useColors";
 import { sameRule } from "@/lib/core/rrule";
 import type { EventDraft, Scope } from "@/lib/core/types";
 import { addDaysToDay, deviceTimeZone, localDateToWall, wallToLocalDate } from "@/lib/core/tz";
-import { eventIcs } from "@/lib/data/transfer";
 import { getDetails } from "@/lib/data/repository";
 import { addDays, format, formatTime, nextHour } from "@/lib/dateUtils";
 import { draftFromEvent, setAllDay, setEnd, setStart, wallFromDate } from "@/lib/draft";
 import { EVENT_COLORS } from "@/lib/eventColors";
-import { shareFile } from "@/lib/files";
 import { useT } from "@/lib/i18n";
 import { editorInput } from "@/lib/nav";
 import { pickCalendar } from "@/lib/pickCalendar";
+import { shareEvent } from "@/lib/shareEvent";
 
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
@@ -38,7 +37,7 @@ export default function EventEditor() {
   const { calendars, save, remove } = useCalendar();
   const settings = useSettings();
   const { ask, dialog } = useAsk();
-  const [{ event, draft: prefill }] = useState(editorInput);
+  const [{ event, draft: prefill, fromDetails }] = useState(editorInput);
 
   const [initial, setInitial] = useState<EventDraft>(() => {
     if (event) return draftFromEvent(event);
@@ -48,7 +47,7 @@ export default function EventEditor() {
       reminders: settings.defaultReminder === null ? [] : [settings.defaultReminder], attendees: [], color: null, ...prefill,
     };
     if (!prefill?.end) base.end = localDateToWall(new Date(wallToLocalDate(base.start).getTime() + 3600000));
-    if (base.allDay) base.reminders = [];
+    if (base.allDay && !prefill?.reminders) base.reminders = [];
     return base;
   });
   const [d, setD] = useState(initial);
@@ -105,6 +104,13 @@ export default function EventEditor() {
     return () => sub.remove();
   });
 
+  /** Afterwards the details page would show the old version, so it closes too. */
+  const leave = () => {
+    if (fromDetails) router.dismiss(2);
+    else if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
+
   const onSave = async () => {
     if (!d.title.trim()) return setError(t("titleRequired"));
     const pending = guest.trim();
@@ -123,8 +129,7 @@ export default function EventEditor() {
     setSaving(true);
     try {
       await save(event ?? null, draft, scope);
-      if (router.canGoBack()) router.back();
-      else router.replace("/");
+      leave();
     } catch (e) {
       console.warn("Could not save the event", e);
       setError(t("saveFailed"));
@@ -137,13 +142,12 @@ export default function EventEditor() {
     const scope = await askScope(ask, event, "delete");
     if (!scope) return;
     remove(event, scope);
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
+    leave();
   };
 
   const share = async () => {
     try {
-      await shareFile(`${d.title.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 40) || "event"}.ics`, await eventIcs(event?.id, { ...d, title: d.title.trim() || t("noTitle") }), "text/calendar");
+      await shareEvent(event?.id, d);
     } catch (e) {
       console.warn("Could not share", e);
       setError(t("saveFailed"));
@@ -164,6 +168,7 @@ export default function EventEditor() {
   };
   const guestNote = calendar?.kind === "private" ? "guestsPrivate" : calendar?.kind === "device" && Platform.OS === "ios" ? "guestsIos" : "guestsServer";
   const canInvite = !readOnly && guestNote !== "guestsIos";
+  const listed = !!organizer && d.attendees.some((a) => a.email.toLowerCase() === organizer.toLowerCase());
   const pickedEnd = picker === "end";
 
   return (
@@ -236,9 +241,9 @@ export default function EventEditor() {
           <Label>{t("guests")}</Label>
           {organizer || d.attendees.length ? (
             <View style={[styles.card, { backgroundColor: colors.card, marginBottom: 10 }]}>
-              {organizer ? <Row first label={organizer} value="★" /> : null}
+              {organizer && !listed ? <Row first label={organizer} value="★" /> : null}
               {d.attendees.map((a, i) => (
-                <Row key={a.email} first={!organizer && i === 0} label={a.name || a.email} sub={t(a.status ?? "pending")}>
+                <Row key={a.email} first={(!organizer || listed) && i === 0} label={a.name || a.email} sub={t(a.status ?? "pending")}>
                   {canInvite ? <IconButton name="x" size={16} label={`${t("remove")} ${a.email}`} onPress={() => set({ attendees: d.attendees.filter((x) => x !== a) })} /> : null}
                 </Row>
               ))}

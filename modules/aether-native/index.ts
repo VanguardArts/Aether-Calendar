@@ -26,11 +26,24 @@ export interface NativeInstance {
   color?: string | null;
   writable: boolean;
   reminders: number[];
+  reply?: Reply | null;
+  canReply?: boolean;
 }
+type Reply = "accepted" | "declined" | "tentative" | "pending";
+
+/** Something another app asked Aether to open (Android). */
+export type NativeIncoming =
+  | { kind: "ics"; text: string }
+  | { kind: "day"; at: number }
+  | { kind: "failed" }
+  | {
+      kind: "event"; title?: string | null; notes?: string | null; location?: string | null;
+      begin?: number | null; end?: number | null; allDay: boolean; rrule?: string | null;
+    };
 export interface NativeGuest {
   email: string | null;
   name: string | null;
-  status: "accepted" | "declined" | "tentative" | "pending";
+  status: Reply;
   organizer: boolean;
 }
 export interface NativeSeries {
@@ -67,7 +80,7 @@ export interface AetherNative {
   insertEvent(calendarId: string, e: NativeEventInput): Promise<string>;
   setReminders(items: string, channel: string, hidden: string): Promise<void>;
   getTimeZones(): Promise<string[]>;
-  addListener(name: "onCalendarChange", fn: () => void): { remove(): void };
+  addListener(name: "onCalendarChange" | "onIncoming", fn: () => void): { remove(): void };
   // Android
   updateEvent(id: string, e: NativeEventInput): Promise<void>;
   deleteEvent(id: string): Promise<void>;
@@ -77,6 +90,8 @@ export interface AetherNative {
   cancelRow(id: string): Promise<void>;
   getExceptions(id: string): Promise<{ id: string; time: number }[]>;
   moveException(id: string, time: number): Promise<void>;
+  respond(id: string, instance: number | null, reply: Reply): Promise<void>;
+  takeIncoming(): Promise<NativeIncoming | null>;
   createLocalCalendar(title: string, color: string): Promise<string>;
   // iOS
   saveSpan(id: string, instance: number | null, following: boolean, calendarId: string, e: NativeEventInput): Promise<void>;

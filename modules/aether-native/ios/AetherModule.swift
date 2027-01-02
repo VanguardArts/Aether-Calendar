@@ -83,6 +83,8 @@ public final class AetherModule: Module {
           "originalTime": instance,
           "writable": e.calendar.allowsContentModifications,
           "reminders": Self.reminders(e),
+          "reply": Self.reply(e),
+          "canReply": false, // EventKit cannot answer invitations
         ]
       }
     }
@@ -214,17 +216,25 @@ public final class AetherModule: Module {
     (e.alarms ?? []).filter { $0.absoluteDate == nil && $0.structuredLocation == nil }.map { Int(-$0.relativeOffset / 60) }
   }
 
-  private static func guest(_ p: EKParticipant) -> [String: Any] {
-    let status: String
+  private static func status(_ p: EKParticipant) -> String {
     switch p.participantStatus {
-    case .accepted: status = "accepted"
-    case .declined: status = "declined"
-    case .tentative: status = "tentative"
-    default: status = "pending"
+    case .accepted: return "accepted"
+    case .declined: return "declined"
+    case .tentative: return "tentative"
+    default: return "pending"
     }
+  }
+
+  /** Your own answer, if somebody else organizes the event. */
+  private static func reply(_ e: EKEvent) -> String? {
+    guard let organizer = e.organizer, !organizer.isCurrentUser else { return nil }
+    return e.attendees?.first { $0.isCurrentUser }.map(status)
+  }
+
+  private static func guest(_ p: EKParticipant) -> [String: Any] {
     return [
       "email": p.url.absoluteString.replacingOccurrences(of: "mailto:", with: "", options: .caseInsensitive),
-      "name": p.name ?? "", "status": status, "organizer": p.participantRole == .chair,
+      "name": p.name ?? "", "status": status(p), "organizer": p.participantRole == .chair,
     ]
   }
 

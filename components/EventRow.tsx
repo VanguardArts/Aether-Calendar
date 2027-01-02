@@ -19,7 +19,8 @@ export function EventRow({ event: e, day, onPress }: { event: AetherEvent; day?:
   let when = e.allDay ? t("allDay") : `${formatTime(s, timeFormat)} – ${formatTime(en, timeFormat)}`;
   if (several) when = `${date(s)} – ${date(last)}`;
   else if (!day) when = `${format(s, "EEE d MMM yyyy")} · ${when}`;
-  const sub = [when, e.location].filter(Boolean).join(" · ");
+  const answer = e.reply === "declined" || e.reply === "pending" ? t(e.reply) : null;
+  const sub = [answer, when, e.location].filter(Boolean).join(" · ");
   return (
     <Pressable
       onPress={onPress}
@@ -29,13 +30,14 @@ export function EventRow({ event: e, day, onPress }: { event: AetherEvent; day?:
     >
       <View style={[styles.stripe, { backgroundColor: e.color }]} />
       <View style={{ flex: 1 }}>
-        <Text numberOfLines={2} style={[styles.title, { color: colors.foreground }]}>{e.title || t("noTitle")}</Text>
+        <Text numberOfLines={2} style={[styles.title, { color: colors.foreground }, e.reply === "declined" && styles.declined]}>{e.title || t("noTitle")}</Text>
         <Text numberOfLines={1} style={[styles.sub, { color: colors.mutedForeground }]}>{sub}</Text>
       </View>
     </Pressable>
   );
 }
 const styles = StyleSheet.create({
+  declined: { textDecorationLine: "line-through", opacity: 0.6 },
   row: { flexDirection: "row", gap: 12, borderRadius: 14, padding: 12, marginBottom: 8 },
   stripe: { width: 4, borderRadius: 2 },
   title: { fontFamily: "Inter_600SemiBold", fontSize: 15 },

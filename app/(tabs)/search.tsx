@@ -46,7 +46,7 @@ export default function SearchScreen() {
 
   const open = (event: AetherEvent) => {
     editorOpens({ event });
-    router.push("/event");
+    router.push("/details");
   };
 
   return (

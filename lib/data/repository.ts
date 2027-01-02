@@ -3,9 +3,9 @@ import { Platform } from "react-native";
 
 import { native } from "@/modules/aether-native";
 
-import { docOccurrences, PRIVATE_CALENDAR, removeEvent, removeTask, saveEvent, saveTask } from "../core/store";
+import { docOccurrences, PRIVATE_CALENDAR, removeEvent, removeTask, saveEvent, saveTask, setReply } from "../core/store";
 import { toInstant } from "../core/series";
-import type { AetherCalendar, AetherEvent, AetherTask, Attendee, EventDraft, EventRef, Scope, TaskDraft } from "../core/types";
+import type { AetherCalendar, AetherEvent, AetherTask, Attendee, EventDraft, EventRef, Reply, Scope, TaskDraft } from "../core/types";
 import { t } from "../i18n";
 import { DeviceCalendars } from "./device";
 import { loadStore, newId, onStoreChange, updateStore } from "./privateStore";
@@ -62,7 +62,7 @@ export async function getDetails(e: EventRef): Promise<{ attendees: Attendee[]; 
   if (isDevice(e.calendarId)) return device!.details(e);
   const s = (await loadStore()).events.find((x) => x.id === e.id);
   const o = s?.overrides.find((x) => toInstant(x.recurrence, s.timeZone) === e.instance);
-  return { attendees: (o ?? s)?.attendees ?? [], rrule: s?.rrule ?? null };
+  return { attendees: (o ?? s)?.attendees ?? [], organizer: (o ?? s)?.organizer, rrule: s?.rrule ?? null };
 }
 
 async function setColor(id: string, instance: number | null, color: string | null | undefined) {
@@ -97,6 +97,11 @@ export async function removeEventIn(ref: EventRef, scope: Scope): Promise<void> 
     return;
   }
   await updateStore((doc) => removeEvent(doc, ref, scope));
+}
+
+export async function replyTo(ref: EventRef, reply: Reply, scope: "this" | "all"): Promise<void> {
+  if (isDevice(ref.calendarId)) return device!.respond(ref, reply, scope);
+  await updateStore((doc) => setReply(doc, ref, reply, scope));
 }
 
 export async function getTasks(hidden: string[] = []): Promise<AetherTask[]> {

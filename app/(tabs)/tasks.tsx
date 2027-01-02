@@ -12,6 +12,7 @@ import type { AetherTask } from "@/lib/core/types";
 import { localDateToWall, localDay, wallToLocalDate } from "@/lib/core/tz";
 import { format, formatTime } from "@/lib/dateUtils";
 import { useT } from "@/lib/i18n";
+import { repeatText } from "@/lib/repeatText";
 
 export default function TasksScreen() {
   const colors = useColors();
@@ -19,7 +20,7 @@ export default function TasksScreen() {
   const topInset = useTopInset();
   const bottomInset = useBottomInset();
   const now = useNow();
-  const { calendars, tasks, saveTask, notify } = useCalendar();
+  const { calendars, tasks, toggleTask, notify } = useCalendar();
   const { timeFormat } = useSettings();
   const [editing, setEditing] = useState<{ task: AetherTask | null } | null>(null);
   const [last, setLast] = useState<AetherTask | null>(null);
@@ -38,8 +39,7 @@ export default function TasksScreen() {
     ].filter((s) => s.data.length);
   }, [tasks, today, wall, t]);
 
-  const toggle = ({ id, ...rest }: AetherTask) =>
-    saveTask(id, { ...rest, completedAt: rest.completedAt ? undefined : new Date().toISOString() }).catch(() => notify(t("saveFailed")));
+  const toggle = (x: AetherTask) => toggleTask(x).catch(() => notify(t("saveFailed")));
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -56,7 +56,7 @@ export default function TasksScreen() {
           const done = !!item.completedAt;
           const cal = calendars.find((c) => c.id === item.calendarId);
           const due = item.due ? wallToLocalDate(item.due) : null;
-          const sub = [due && `${format(due, "EEE d MMM")}${item.due!.includes("T") ? ` ${formatTime(due, timeFormat)}` : ""}`, item.priority ? t((["none", "low", "medium", "high"] as const)[item.priority]) : null, calendars.length > 1 ? cal?.title : null].filter(Boolean).join(" · ");
+          const sub = [due && `${format(due, "EEE d MMM")}${item.due!.includes("T") ? ` ${formatTime(due, timeFormat)}` : ""}`, item.rrule ? repeatText(item.rrule, null) : null, item.priority ? t((["none", "low", "medium", "high"] as const)[item.priority]) : null, calendars.length > 1 ? cal?.title : null].filter(Boolean).join(" · ");
           return (
             <View style={[styles.row, { backgroundColor: colors.card }]}>
               <Pressable

@@ -12,10 +12,12 @@ export interface AetherCalendar {
   supportsTasks?: boolean;
 }
 
+export type Reply = "accepted" | "declined" | "tentative" | "pending";
+
 export interface Attendee {
   name?: string;
   email: string;
-  status?: "accepted" | "declined" | "tentative" | "pending";
+  status?: Reply;
 }
 
 /** One occurrence of an event, ready to draw. */
@@ -41,6 +43,12 @@ export interface AetherEvent {
   instance: number;
   reminders: number[];
   attendees: Attendee[];
+  /** Your own answer, if someone else invited you. */
+  reply?: Reply;
+  /** Whether that answer can be changed here. */
+  canReply?: boolean;
+  /** A web address stored with the event, such as a video call. */
+  link?: string;
   readOnly: boolean;
   /** Device calendars keep a changed occurrence in a row of its own. */
   rowId?: string;
@@ -87,5 +95,9 @@ export interface AetherTask {
   due?: string;
   completedAt?: string;
   priority: 0 | 1 | 2 | 3;
+  /** Repeats from `due`, which moves on each time the task is done. */
+  rrule?: string | null;
+  /** Dates of the series that were deleted. */
+  exdates?: string[];
 }
 export type TaskDraft = Omit<AetherTask, "id">;

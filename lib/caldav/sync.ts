@@ -44,6 +44,7 @@ export async function syncAccount(client: CalDavClient, account: CalDavAccount, 
     }));
     return {
       ...doc,
+      accounts: doc.accounts.map((a) => (a.id === account.id ? { ...a, emails: client.emails } : a)),
       calendars: [
         ...doc.calendars.filter((c) => !gone.has(c.id)).map((c) => {
           const x = c.accountId === account.id && collections.find((y) => y.url === c.url);
@@ -84,7 +85,7 @@ async function push(client: CalDavClient, account: CalDavAccount, cal: StoredCal
       result.failed++;
     }
   }
-  const organizer = account.username.includes("@") ? account.username : undefined;
+  const organizer = client.emails[0] ?? (account.username.includes("@") ? account.username : undefined);
   const doc = host.doc();
   const dirty: [item: StoredEvent | StoredTask, kind: "events" | "tasks"][] = [
     ...doc.events.filter((e) => e.calendarId === cal.id && e.dirty).map((e) => [e, "events"] as [StoredEvent, "events"]),

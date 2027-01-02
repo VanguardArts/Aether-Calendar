@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { getDomain } from "tldts";
 
 import { toBase64 } from "../core/crypto";
 
@@ -46,7 +47,8 @@ const propfind = (props: string) => `<?xml version="1.0" encoding="utf-8"?><d:pr
 const escapeXml = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const isLocal = (host: string) => host === "localhost" || host === "127.0.0.1";
-const site = (host: string) => (/^[\d.]+$|:/.test(host) ? host : host.split(".").slice(-2).join("."));
+/** Who owns an address. Under "co.uk" or "github.io" every name has its own owner. */
+const site = (host: string) => getDomain(host, { allowPrivateDomains: true }) ?? host;
 
 export class CalDavClient {
   private readonly auth: string;
@@ -110,6 +112,20 @@ export class CalDavClient {
     return href ? this.check(href, r.url) : null;
   }
 
+  /** The account's own email addresses, to find it among an event's guests. */
+  emails: string[] = [];
+
+  private async readEmails(principal: string) {
+    try {
+      const [r] = await this.multistatus("PROPFIND", principal, "0", propfind("<c:calendar-user-address-set/>"));
+      const set = r?.props["calendar-user-address-set"]?.href;
+      this.emails = [set ?? []].flat().map((h) => str(h).trim()).filter((h) => /^mailto:/i.test(h)).map((h) => h.slice(7).toLowerCase());
+    } catch (e) {
+      if (e instanceof CalDavError && ["auth", "network"].includes(e.code)) throw e;
+      // Not every server tells; the username may still be an address.
+    }
+  }
+
   async discover(): Promise<Collection[]> {
     const tries = [this.home.toString(), new URL("/.well-known/caldav", this.home).toString()];
     let last: unknown;
@@ -118,7 +134,10 @@ export class CalDavClient {
         const principal = (await this.property(url, "<d:current-user-principal/>", "current-user-principal")) ?? url;
         const home = (await this.property(principal, "<c:calendar-home-set/>", "calendar-home-set")) ?? url;
         const found = await this.collections(home);
-        if (found.length) return found;
+        if (found.length) {
+          await this.readEmails(principal);
+          return found;
+        }
       } catch (e) {
         if (e instanceof CalDavError && ["auth", "insecure", "network"].includes(e.code)) throw e;
         last = e;

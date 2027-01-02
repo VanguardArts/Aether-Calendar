@@ -119,7 +119,7 @@ export function TimeGrid({ days, events, timeFormat, onPressEvent, onCreateAt, o
                     onPress={() => onPressEvent(e)}
                     style={[styles.pill, { backgroundColor: withAlpha(e.color, "44") }]}
                   >
-                    <Text numberOfLines={1} style={[styles.eventTitle, { color: colors.foreground }]}>{e.title || t("noTitle")}</Text>
+                    <Text numberOfLines={1} style={[styles.eventTitle, { color: colors.foreground }, e.reply === "declined" && styles.declined]}>{e.title || t("noTitle")}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -170,7 +170,7 @@ export function TimeGrid({ days, events, timeFormat, onPressEvent, onCreateAt, o
                         }]}
                       >
                         <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(e.color, active ? "66" : "33") }]} />
-                        <Text numberOfLines={w < 60 ? 1 : Math.max(1, Math.floor((height - 18) / 14))} ellipsizeMode={days.length > 1 ? "clip" : "tail"} style={[styles.eventTitle, { color: colors.foreground, fontSize: days.length > 1 ? 10 : 12 }]}>{e.title || t("noTitle")}</Text>
+                        <Text numberOfLines={w < 60 ? 1 : Math.max(1, Math.floor((height - 18) / 14))} ellipsizeMode={days.length > 1 ? "clip" : "tail"} style={[styles.eventTitle, { color: colors.foreground, fontSize: days.length > 1 ? 10 : 12 }, e.reply === "declined" && styles.declined]}>{e.title || t("noTitle")}</Text>
                         {height > 34 && (days.length === 1 || active) ? (
                           <Text numberOfLines={1} style={[styles.eventTime, { color: colors.mutedForeground }]}>
                             {active ? formatTime(new Date(startMs(e) + drag.minutes * 60000), timeFormat) : time(e)}
@@ -196,6 +196,7 @@ export function TimeGrid({ days, events, timeFormat, onPressEvent, onCreateAt, o
 }
 
 const styles = StyleSheet.create({
+  declined: { textDecorationLine: "line-through", opacity: 0.6 },
   dayHeader: { flexDirection: "row", borderBottomWidth: 1, paddingBottom: 8, paddingTop: 2 },
   dayHeaderCell: { flex: 1, alignItems: "center" },
   dow: { fontFamily: "Inter_500Medium", fontSize: 11, marginBottom: 4 },

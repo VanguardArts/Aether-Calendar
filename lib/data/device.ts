@@ -2,7 +2,7 @@ import type { AetherNative, NativeEventInput, NativeInstance } from "@/modules/a
 
 import { remainingRule, sameRule, truncateRule } from "../core/rrule";
 import { alignRule, planSeriesEdit, shiftRule, toInstant, type SeriesTiming } from "../core/series";
-import type { AetherCalendar, AetherEvent, Attendee, EventDraft, EventRef, Scope } from "../core/types";
+import type { AetherCalendar, AetherEvent, Attendee, EventDraft, EventRef, Reply, Scope } from "../core/types";
 import { deviceTimeZone, fakeFromWall, isValidTimeZone, utcToWall, wallFromFake } from "../core/tz";
 
 const strip = (id: string) => id.replace(/^device:/, "");
@@ -81,6 +81,7 @@ export class DeviceCalendars {
       instance,
       reminders: r.reminders,
       attendees: [],
+      ...(r.reply ? { reply: r.reply, canReply: !!r.canReply } : {}),
       readOnly: !r.writable,
     };
   }
@@ -206,6 +207,14 @@ export class DeviceCalendars {
   private async removeAll(id: string) {
     for (const x of await this.native.getExceptions(id)) await this.native.deleteEvent(x.id);
     await this.native.deleteEvent(id);
+  }
+
+  async respond(ref: EventRef, reply: Reply, scope: "this" | "all"): Promise<void> {
+    if (!ref.recurring || scope === "all") return this.native.respond(ref.id, null, reply);
+    if (ref.rowId) return this.native.respond(ref.rowId, null, reply);
+    const series = await this.native.getSeries(ref.id);
+    if (!series) throw new Error("Event not found");
+    return this.native.respond(ref.id, this.toNativeInstant(ref.instance, series.allDay), reply);
   }
 
   async remove(ref: EventRef, scope: Scope): Promise<void> {

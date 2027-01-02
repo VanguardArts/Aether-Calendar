@@ -8,8 +8,10 @@ import { CalDavClient, CalDavError, type Fetch } from "../caldav/client";
 import { syncAccount } from "../caldav/sync";
 import { planReminders } from "../core/reminders";
 import type { CalDavAccount } from "../core/store";
+import { localDateToWall } from "../core/tz";
 import { addDays, format, formatTime, isSameDay } from "../dateUtils";
-import { applyLanguage, t } from "../i18n";
+import { applyLanguage, language, t } from "../i18n";
+import { runAutoBackup } from "./autoBackup";
 import { getEvents, getTasks } from "./repository";
 import { deletePassword, loadPassword, loadStore, newId, savePassword, updateStore } from "./privateStore";
 import { readSettings } from "./settings";
@@ -34,6 +36,10 @@ export async function refreshReminders(): Promise<void> {
         at: r.at,
         title: r.title || t("noTitle"),
         body: [r.kind === "task" ? t("taskDue") : when, r.location].filter(Boolean).join(" · "),
+        // For Android to work out again after a change of time zone.
+        ...(r.allDay || r.kind === "task"
+          ? { wall: localDateToWall(new Date(r.at)) }
+          : { start: r.start, when, clock: s.timeFormat === "12h" ? "h:mm a" : "HH:mm", days: [t("today"), t("tomorrow")], lang: language() }),
         url: r.kind === "task" ? "aethercalendar:///tasks" : `aethercalendar:///?date=${format(start, "yyyy-MM-dd")}`,
         until: Math.max(r.start + 3600000, ends.get(r.id.split("#")[0]) ?? 0),
       };
@@ -132,6 +138,7 @@ if (Platform.OS !== "web") {
     try {
       await syncAll();
       await refreshReminders();
+      await runAutoBackup();
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {
       return BackgroundTask.BackgroundTaskResult.Failed;

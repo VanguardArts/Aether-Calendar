@@ -100,6 +100,8 @@ export function expandRule(
   const { UNTIL, ...parts } = ruleParts(rrule);
   const limit = UNTIL ? Math.min(toWall, untilWall(UNTIL, tz)) : toWall;
   const allDay = !start.includes("T");
+  const simple = expandSimple(parts, start, limit);
+  if (simple) return simple;
   const out: string[] = [];
   const iter = ICAL.Recur.fromString(joinRule(parts)).iterator(ICAL.Time.fromString(start, undefined as never));
   for (let i = 0; i < MAX_STEPS; i++) {
@@ -111,6 +113,37 @@ export function expandRule(
     out.push(allDay ? wall.slice(0, 10) : wall);
   }
   return out;
+}
+
+const DAY = 86400000;
+
+/** Plain daily and weekly rules, which are most of them, by adding up days. Null for any other rule. */
+function expandSimple(p: Record<string, string>, start: string, limit: number): string[] | null {
+  if (Object.keys(p).some((k) => !["FREQ", "INTERVAL", "BYDAY", "COUNT", "WKST"].includes(k))) return null;
+  const every = Number(p.INTERVAL ?? 1), count = Number(p.COUNT ?? MAX_STEPS);
+  if (!(every >= 1) || !(count >= 1)) return null;
+  const first = fakeFromWall(start), weekday = new Date(first).getUTCDay();
+  // Days of the period on which it happens, counted from `base`.
+  let base = first, step = every, days = [0];
+  if (p.FREQ === "WEEKLY") {
+    const week = WEEKDAYS.indexOf((p.WKST ?? "MO") as "MO");
+    const wanted = (p.BYDAY ?? WEEKDAYS[weekday]).split(",").map((d) => WEEKDAYS.indexOf(d as "MO"));
+    if (week < 0 || !wanted.includes(weekday) || wanted.includes(-1)) return null;
+    const after = (d: number) => (d - week + 7) % 7;
+    base = first - after(weekday) * DAY;
+    days = [...new Set(wanted.map(after))].sort((a, b) => a - b);
+    step = 7 * every;
+  } else if (p.FREQ !== "DAILY" || p.BYDAY) return null;
+  const length = start.includes("T") ? 19 : 10;
+  const out: string[] = [];
+  for (; ; base += step * DAY) {
+    for (const d of days) {
+      const at = base + d * DAY;
+      if (at < first) continue;
+      if (at > limit || out.length >= Math.min(count, MAX_STEPS)) return out;
+      out.push(wallFromFake(at).slice(0, length));
+    }
+  }
 }
 
 /** End a series just before an occurrence (for "this and following"). */

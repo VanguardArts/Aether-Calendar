@@ -18,7 +18,7 @@ export async function renderWidget(name: string): Promise<React.JSX.Element> {
     const state = await readWidgetState();
     const { from, to, month } = widgetRange(name, state, s.weekStartsOn);
     const hidden = s.biometricLock && !s.widgetsWhenLocked;
-    const events = hidden ? [] : await getEvents(from.getTime(), to.getTime(), { hidden: s.hiddenCalendars });
+    const events = hidden ? [] : (await getEvents(from.getTime(), to.getTime(), { hidden: s.hiddenCalendars })).filter((e) => e.reply !== "declined");
     if (name === "Agenda") return <AgendaWidgetView events={events} mode={state.agendaMode} from={from} to={to} timeFormat={s.timeFormat} hidden={hidden} />;
     return <MonthWidgetView events={events} month={month} weekStartsOn={s.weekStartsOn} />;
   } catch (e) {

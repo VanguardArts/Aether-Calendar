@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CalDavClient, type Fetch } from "@/lib/caldav/client";
 import { syncAccount, type SyncHost } from "@/lib/caldav/sync";
 import { docOccurrences, emptyDoc, removeEvent, saveEvent, saveTask, type StoreDoc } from "@/lib/core/store";
+import { completeTask } from "@/lib/core/tasks";
 import type { EventDraft } from "@/lib/core/types";
 
 const URL_ = process.env.CALDAV_URL;
@@ -64,6 +65,23 @@ describe.skipIf(!URL_)("sync with a real CalDAV server", () => {
     await a.sync();
     await b.sync();
     expect(b.doc.events).toHaveLength(0);
+  });
+});
+
+describe.skipIf(!URL_)("1.1.0 with a real CalDAV server", () => {
+  it("keeps a repeating task going on the other device", async () => {
+    const a = device(), b = device();
+    await a.sync();
+    const calendarId = a.doc.calendars.find((c) => c.accountId)!.id;
+    a.doc = saveTask(a.doc, null, { calendarId, title: "Water plants", due: "2027-01-04", rrule: "FREQ=WEEKLY", priority: 0 }, a.host.newId());
+    expect((await a.sync()).failed).toBe(0);
+    await b.sync();
+    const t = b.doc.tasks.find((x) => x.title === "Water plants")!;
+    expect(t).toMatchObject({ due: "2027-01-04", rrule: "FREQ=WEEKLY" });
+    b.doc = saveTask(b.doc, t.id, completeTask(t, new Date(2027, 0, 4, 10)), "");
+    await b.sync();
+    await a.sync();
+    expect(a.doc.tasks.find((x) => x.title === "Water plants")).toMatchObject({ due: "2027-01-11", completedAt: undefined });
   });
 });
 
